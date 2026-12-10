@@ -6,6 +6,7 @@ struct PagedReadingView: View {
     let items: [FeedItem]
     var startingAt: FeedItem.ID? = nil
     var showsFirstPageOnResume = false
+    var keepsPlaceUnderFirstPage: Bool? = nil
     var menuOptions: ChapterMenu.Options? = nil
     var closingActions = ReadingClosingCard.Actions()
     let onPageChange: (FeedItem.ID) -> Void
@@ -18,6 +19,7 @@ struct PagedReadingView: View {
             items: items,
             startingAt: startingAt,
             showsFirstPageOnResume: showsFirstPageOnResume,
+            keepsPlaceUnderFirstPage: keepsPlaceUnderFirstPage,
             navigation: navigation,
             closingActions: closingActions,
             onPageChange: onPageChange

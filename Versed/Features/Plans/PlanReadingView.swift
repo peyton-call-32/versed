@@ -1,8 +1,9 @@
 import SwiftData
 import SwiftUI
 
-/// A plan's reading in the feed. Opens on the reading's opening card, and swiping up goes to where
-/// the reader left off. Each page reached is saved as progress through the plan.
+/// A plan's reading in the feed. Opens on the reading's opening card the first time, and on the last
+/// page read after that, so "Continue Reading" lands on the reader's verse. "Back to Week's Start"
+/// still lays the opening card over the reader's place. Each page reached is saved as progress.
 struct PlanReadingView: View {
     let library: ScriptureLibrary
     let schedule: ReadingSchedule
@@ -42,7 +43,7 @@ struct PlanReadingView: View {
                 library: library,
                 items: library.feedItems(for: reading),
                 startingAt: ReadingPositionStore(context: modelContext).position(in: .plan(plan.id)),
-                showsFirstPageOnResume: true,
+                keepsPlaceUnderFirstPage: true,
                 menuOptions: menuOptions(for: reading),
                 closingActions: closingActions,
                 onPageChange: { itemID in

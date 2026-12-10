@@ -329,8 +329,6 @@ final class VersedUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Swipe up to start reading"].waitForExistence(timeout: 5))
         app.goToToday()
         app.openPlan("Book of Mormon")
-        XCTAssertTrue(app.staticTexts["Swipe up to continue reading"].waitForExistence(timeout: 5))
-        app.swipeUp()
         XCTAssertTrue(app.staticTexts["1 Nephi 1:2"].waitForExistence(timeout: 5))
     }
 
@@ -561,14 +559,10 @@ final class VersedUITests: XCTestCase {
         app.goToToday()
         app.openPlan("Come, Follow Me")
 
-        // It opens on the This Week card, with the saved verse hidden underneath.
-        XCTAssertTrue(weekHeading(containing: "This Week").waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Jeremiah 31:3"].exists)
-        XCTAssertTrue(app.staticTexts["Swipe up to continue reading"].exists)
-
-        // One swipe up lands on the saved verse, and the verses before it are still there.
-        app.swipeUp()
+        // Continue Reading opens right on the saved verse, not the week's opening card,
+        // and the verses before it are still there.
         XCTAssertTrue(app.staticTexts["Jeremiah 31:3"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Swipe up to continue reading"].exists)
         XCTAssertTrue(app.staticTexts["Jeremiah 31:3"].isHittable)
         app.swipeDown()
         XCTAssertTrue(app.staticTexts["Jeremiah 31:2"].waitForExistence(timeout: 5))
@@ -591,6 +585,12 @@ final class VersedUITests: XCTestCase {
         app.revealControls()
         app.goToToday()
         app.openPlan("Come, Follow Me")
+
+        // Resuming opens on the verse. The week's start, with its sections, is in the chapter menu.
+        XCTAssertTrue(app.staticTexts["Jeremiah 31:3"].waitForExistence(timeout: 5))
+        app.revealControls()
+        app.buttons["Jeremiah 31"].tap()
+        app.buttons["Back to Week's Start"].tap()
         XCTAssertTrue(app.staticTexts["Swipe up to continue reading"].waitForExistence(timeout: 5))
 
         app.buttons["Jeremiah 36–39"].tap()
