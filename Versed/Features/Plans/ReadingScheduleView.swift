@@ -23,13 +23,10 @@ struct ReadingScheduleView: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(spacing: 22) {
+                VStack(spacing: Hardcover.sectionSpacing) {
                     ForEach(courses, id: \.name) { course in
                         LedgerSection(title: course.name) {
                             ForEach(course.weeks) { week in
-                                if week.id != course.weeks.first?.id {
-                                    LedgerRule()
-                                }
                                 WeekRow(week: week, isThisWeek: week.id == thisWeekID) {
                                     openWeek(week.id)
                                 }
@@ -54,7 +51,7 @@ struct ReadingScheduleView: View {
 
 /// One week: its dates in a column on the left and its chapters beside them.
 /// At the largest text sizes, the chapters move under the dates.
-private struct WeekRow: View {
+struct WeekRow: View {
     let week: ReadingWeek
     let isThisWeek: Bool
     let action: () -> Void

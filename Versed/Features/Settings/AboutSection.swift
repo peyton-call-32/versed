@@ -7,9 +7,9 @@ struct AboutSection: View {
     static let contactEmail = "peytoncall32@icloud.com"
 
     /// A plain description of the Come, Follow Me plan. Also shown on the last page of the first-time
-    /// intro. The other places the app uses the name are the cover on Browse (`WeeklyCover`) and the
+    /// intro. The other places the app uses the name are the weekly plan (`WeeklyPlanName`) and the
     /// plan's own title, which come with the cover's short notice.
-    static let independenceNotice = "The Come, Follow Me plan follows the Church’s published reading schedule. Versed is an independent app and is not made, approved, or endorsed by The Church of Jesus Christ of Latter-day Saints."
+    static let independenceNotice = "The Come, Follow Me plan follows the published reading schedule of The Church of Jesus Christ of Latter-day Saints. Versed is an independent app and is not made, approved, or endorsed by The Church of Jesus Christ of Latter-day Saints."
 
     /// "1.0 (1)": the version people see in the App Store, then the build number.
     static func versionText(bundle: Bundle = .main) -> String {
@@ -28,26 +28,22 @@ struct AboutSection: View {
                 .foregroundStyle(.secondaryText)
                 .ledgerRowPadding()
 
-            LedgerRule()
             Link(destination: Self.scriptureSourceURL) {
                 LedgerRowLabel(title: "Scripture Text", detail: "bcbooks/scriptures-json", symbol: LedgerRowLabel.externalLinkSymbol)
             }
             .buttonStyle(.ledgerRow)
             .accessibilityHint("Public domain. Opens the source in Safari.")
 
-            LedgerRule()
             Link(destination: Self.privacyPolicyURL) {
                 LedgerRowLabel(title: "Privacy Policy", symbol: LedgerRowLabel.externalLinkSymbol)
             }
             .buttonStyle(.ledgerRow)
 
-            LedgerRule()
             Link(destination: URL(string: "mailto:\(Self.contactEmail)")!) {
                 LedgerRowLabel(title: "Contact", detail: Self.contactEmail, symbol: LedgerRowLabel.externalLinkSymbol)
             }
             .buttonStyle(.ledgerRow)
 
-            LedgerRule()
             LedgerRowLabel(title: "Version", detail: Self.versionText(), symbol: nil)
         }
     }

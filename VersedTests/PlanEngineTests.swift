@@ -14,6 +14,11 @@ struct PlanPacerTests {
         #expect(chunks == [0..<1, 1..<7])
     }
 
+    @Test func leavesAChapterForEveryPeriodLeft() {
+        // A short first chapter would pull in a second, leaving the last day with nothing.
+        #expect(PlanPacer.chunks(weights: [5, 30, 30, 30], lengths: [1, 1, 1, 1]).count == 4)
+    }
+
     @Test func readsAtLeastOneChapter() {
         #expect(PlanPacer.nextCount(weights: [500, 500], lengths: [1, 1, 1, 1, 1, 1]) == 1)
     }
@@ -305,24 +310,57 @@ struct PlanEngineTests {
         let today = date(2026, 11, 5)
         let preview = engine.preview(source: .volume("bofm"), pace: .day, finish: date(2026, 12, 31), today: today)
         // 239 chapters over 57 days.
-        #expect(preview.summary == "About 4 chapters a day.")
-        #expect(preview.finish == "Finishes Dec 31.")
+        #expect(preview.text == "About 4 chapters a day, finishing Dec 31.")
 
         let weekly = engine.preview(source: .volume("bofm"), pace: .week, finish: date(2026, 12, 31), today: today)
-        #expect(weekly.summary.hasSuffix("chapters a week."))
+        #expect(weekly.text.hasSuffix("chapters a week, finishing Dec 31."))
     }
 
-    @Test func aShortBookFinishesEarly() {
+    @Test func aShortBookFinishesEarlyAndSaysWhy() {
         let today = date(2026, 11, 5)
         let preview = engine.preview(source: .book("ruth"), pace: .day, finish: date(2026, 12, 4), today: today)
-        #expect(preview.summary == "About 1 chapter a day.")
-        #expect(preview.finish == "Finishes Nov 8.")
+        #expect(preview.text == "1 chapter a day, finishing Nov 8 after all 4 chapters.")
+    }
+
+    // Tester 10: Genesis in 90 days finished in 50, and the Pearl of Great Price in 30 days in 16.
+    @Test func theLatestFinishIsOneChapterADay() {
+        let today = date(2026, 11, 5)
+        // Genesis has 50 chapters, so 50 days: Nov 5 through Dec 24.
+        #expect(calendar.isDate(engine.latestFinish(of: .book("gen"), pace: .day, today: today), inSameDayAs: date(2026, 12, 24)))
+        let pgp = engine.units(of: .volume("pgp")).count
+        let pgpLast = calendar.date(byAdding: .day, value: pgp - 1, to: today)!
+        #expect(calendar.isDate(engine.latestFinish(of: .volume("pgp"), pace: .day, today: today), inSameDayAs: pgpLast))
+    }
+
+    @Test func theLatestFinishByTheWeekEndsOnASunday() {
+        // Thursday, so the first week is short: Nov 5–8, then Nov 9–15, Nov 16–22.
+        let today = date(2026, 11, 5)
+        #expect(calendar.isDate(engine.latestFinish(chapters: 3, pace: .week, from: today), inSameDayAs: date(2026, 11, 22)))
+    }
+
+    @Test func aPlanAtItsLatestFinishTakesTheWholeTime() {
+        let today = date(2026, 11, 5)
+        let latest = engine.latestFinish(of: .book("gen"), pace: .day, today: today)
+        let preview = engine.preview(source: .book("gen"), pace: .day, finish: latest, today: today)
+        #expect(preview.text == "1 chapter a day, finishing Dec 24.")
+    }
+
+    // Peer tester: "about 3 sections a week" and "about 1 section a day" didn't add up. Switching
+    // to Day moves a length the days can't fill to the slowest that fits, so the finish changes
+    // too, and the one line says so.
+    @Test func eachEstimateSaysWhenItFinishes() {
+        let today = date(2026, 11, 5)
+        let year = engine.preview(source: .volume("dc"), pace: .week, finish: date(2027, 11, 4), today: today)
+        #expect(year.text.hasPrefix("About 3 sections a week, finishing Nov"), "\(year.text)")
+        let slowestDaily = engine.latestFinish(of: .volume("dc"), pace: .day, today: today)
+        let daily = engine.preview(source: .volume("dc"), pace: .day, finish: slowestDaily, today: today)
+        #expect(daily.text.hasPrefix("1 section a day, finishing Mar"))
     }
 
     @Test func theDoctrineAndCovenantsCountsSections() {
         let today = date(2026, 11, 5)
         let preview = engine.preview(source: .volume("dc"), pace: .day, finish: date(2027, 1, 13), today: today)
-        #expect(preview.summary.hasSuffix("sections a day."))
+        #expect(preview.text.contains("sections a day, finishing"))
     }
 
     // MARK: Saving

@@ -38,7 +38,7 @@ final class VersedUITests: XCTestCase {
         XCTAssertTrue(app.buttons["1-day reading streak"].waitForExistence(timeout: 5))
 
         // Browse to Alma 32 and read to verse 2.
-        app.tab("Browse").tap()
+        app.tab("Library").tap()
         app.openVolume("Book of Mormon")
         app.buttons["Alma"].tap()
         app.buttons["Alma 32"].tap()
@@ -49,8 +49,8 @@ final class VersedUITests: XCTestCase {
 
         // Back on the Browse list, Continue Reading points to where we stopped.
         app.revealControls()
-        app.tab("Browse").tap()
-        XCTAssertTrue(app.navigationBars["Browse"].waitForExistence(timeout: 5))
+        app.tab("Library").tap()
+        XCTAssertTrue(app.navigationBars["Library"].waitForExistence(timeout: 5))
         let continueReading = app.buttons["Continue Reading"]
         XCTAssertTrue(continueReading.waitForExistence(timeout: 5))
         XCTAssertEqual(continueReading.value as? String, "Alma 32:2")
@@ -90,8 +90,8 @@ final class VersedUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Jeremiah 31:4"].waitForExistence(timeout: 5))
         onScreen(app.buttons.matching(identifier: "Save verse")).tap()
 
-        app.tab("Browse").tap()
-        XCTAssertTrue(app.buttons["weekly-reading"].waitForExistence(timeout: 5))
+        app.tab("Library").tap()
+        XCTAssertTrue(app.buttons["Cover Old Testament"].waitForExistence(timeout: 5))
         sleep(2)
         saveScreenshot(named: "3-browse")
 
@@ -100,42 +100,34 @@ final class VersedUITests: XCTestCase {
         saveScreenshot(named: "4-saved")
     }
 
-    func testStartingTheWeeklyPlanFromItsCover() {
+    func testStartingTheWeeklyPlanGoesStraightToReading() {
         relaunch(seeded: false)
         XCTAssertTrue(app.staticTexts["What would you like to read?"].waitForExistence(timeout: 10))
+        app.buttons["Come, Follow Me"].tap()
 
-        // The cover sits at the top of Browse, above the books.
-        app.tab("Browse").tap()
-        let cover = app.buttons["weekly-reading"]
-        XCTAssertTrue(cover.waitForExistence(timeout: 5))
-        XCTAssertEqual(cover.label, "Come, Follow Me—For Home and Church: Old Testament 2026")
-        XCTAssertLessThan(cover.frame.maxY, app.buttons["Book of Mormon"].frame.minY)
-        // It opens at the top of the page, without jumping down to the books.
-        sleep(2)
-        XCTAssertTrue(app.staticTexts["STUDY PLANS"].isHittable || app.staticTexts["Study Plans"].isHittable)
-        XCTAssertGreaterThan(cover.frame.minY, app.navigationBars["Browse"].frame.maxY)
-        attachScreenshot(named: "browse-weekly-cover")
-
-        // It joins this week by default, reading by week, and lands on Today.
-        cover.tap()
+        // It joins this week by default, reading by week.
         XCTAssertTrue(app.buttons["Join This Week"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Join This Week"].isSelected)
         XCTAssertTrue(app.buttons["Week"].isSelected)
         attachScreenshot(named: "plan-setup-weekly")
         app.buttons["Start Plan"].tap()
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
+
+        // Starting a plan opens its reading.
+        XCTAssertTrue(weekHeading(containing: "This Week").waitForExistence(timeout: 5))
+
+        // Back on Today it's waiting, by name, with the reading open.
+        app.revealControls()
+        app.goToToday()
         let row = app.buttons["Plan Come, Follow Me"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertTrue((row.value as? String ?? "").contains("Jeremiah 31–33"))
-
-        row.tap()
-        XCTAssertTrue(weekHeading(containing: "This Week").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Read Come, Follow Me"].isHittable)
     }
 
     func testStartingTheScheduleFromTheBeginning() {
         relaunch(seeded: false)
-        app.tab("Browse").tap()
-        app.buttons["weekly-reading"].tap()
+        XCTAssertTrue(app.buttons["Come, Follow Me"].waitForExistence(timeout: 10))
+        app.buttons["Come, Follow Me"].tap()
         app.buttons["Start from the Beginning"].tap()
 
         // Both years are offered, and it starts at week 1.
@@ -143,10 +135,140 @@ final class VersedUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Old Testament 2026"].isSelected)
         attachScreenshot(named: "plan-setup-beginning")
         app.buttons["Start Plan"].tap()
+        sleep(2)
+        app.revealControls()
+        app.goToToday()
 
         let row = app.buttons["Plan Come, Follow Me"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertTrue((row.value as? String ?? "").hasPrefix("Week 1 of 52, Introduction"), "Got \(row.value ?? "")")
+    }
+
+    func testPlansOpenOneAtATimeAndCanAllClose() {
+        relaunch(extraArguments: ["-seed-book-plan"])
+        let weekly = app.buttons["Plan Come, Follow Me"]
+        let book = app.buttons["Plan Book of Mormon"]
+        XCTAssertTrue(weekly.waitForExistence(timeout: 10))
+
+        // The top plan starts open.
+        XCTAssertTrue(app.buttons["Read Come, Follow Me"].isHittable)
+        XCTAssertFalse(app.buttons["Read Book of Mormon"].exists)
+
+        // Opening another closes it, and tapping the open one closes it too.
+        book.tap()
+        sleep(1)
+        // isHittable misreads a button inside the band that just opened, though a tap works,
+        // so check it sits fully on screen instead.
+        let readBook = app.buttons["Read Book of Mormon"]
+        XCTAssertTrue(readBook.exists)
+        XCTAssertTrue(app.windows.firstMatch.frame.contains(readBook.frame))
+        XCTAssertFalse(app.buttons["Read Come, Follow Me"].exists)
+        book.tap()
+        sleep(1)
+        XCTAssertFalse(app.buttons["Read Book of Mormon"].exists)
+        XCTAssertFalse(app.buttons["Read Come, Follow Me"].exists)
+    }
+
+    func testFinishedPlansShowItAndTheNextOneOpens() {
+        relaunch(extraArguments: ["-seed-book-plan", "-seed-done-first"])
+        let weekly = app.buttons["Plan Come, Follow Me"]
+        XCTAssertTrue(weekly.waitForExistence(timeout: 10))
+        XCTAssertTrue((weekly.value as? String ?? "").contains("Done"), "Got \(weekly.value ?? "")")
+        XCTAssertTrue(app.buttons["Read Book of Mormon"].isHittable)
+        XCTAssertEqual(app.buttons["Read Book of Mormon"].label, "Start Reading")
+    }
+
+    func testReorderingPlansInSettings() {
+        relaunch(extraArguments: ["-seed-book-plan"])
+        XCTAssertTrue(app.buttons["Read Come, Follow Me"].waitForExistence(timeout: 10))
+        app.openSettings()
+        app.buttons["Reorder Plans"].tap()
+        XCTAssertTrue(app.navigationBars["Reorder Plans"].waitForExistence(timeout: 5))
+        attachScreenshot(named: "reorder-plans")
+        let handle = app.buttons["Reorder Book of Mormon"]
+        XCTAssertTrue(handle.waitForExistence(timeout: 5))
+        handle.press(forDuration: 0.5, thenDragTo: app.buttons["Reorder Come, Follow Me"], withVelocity: .slow, thenHoldForDuration: 0.5)
+        sleep(1)
+        app.tab("Today").tap()
+
+        // The new top plan comes first.
+        let weekly = app.buttons["Plan Come, Follow Me"]
+        let book = app.buttons["Plan Book of Mormon"]
+        XCTAssertTrue(book.waitForExistence(timeout: 5))
+        XCTAssertLessThan(book.frame.minY, weekly.frame.minY)
+    }
+
+    func testTheLibraryShowsOnlyTheBooksTheReaderKeeps() {
+        app.tab("Library").tap()
+
+        // A new reader has every book, opening on this year's weekly schedule.
+        XCTAssertTrue(app.buttons["Cover Come, Follow Me"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Cover Pearl of Great Price"].exists)
+        XCTAssertFalse(app.buttons["Continue Reading"].exists)
+
+        // Another cover brings what's inside it.
+        app.openVolume("Old Testament")
+        XCTAssertTrue(app.buttons["Genesis"].waitForExistence(timeout: 5))
+
+        // A single book lists its sections right there.
+        app.openVolume("Doctrine and Covenants")
+        XCTAssertTrue(app.buttons["D&C 1"].waitForExistence(timeout: 5))
+
+        // Removing books takes their covers away, even the one on show, and adding one brings it back.
+        app.buttons["Your Library"].tap()
+        app.buttons["Remove Doctrine and Covenants"].tap()
+        app.buttons["Remove Old Testament"].tap()
+        app.buttons["Done"].tap()
+        XCTAssertFalse(app.buttons["Cover Doctrine and Covenants"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.buttons["Cover Old Testament"].exists)
+
+        app.buttons["Your Library"].tap()
+        app.buttons["Add Old Testament"].tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Cover Old Testament"].waitForExistence(timeout: 5))
+    }
+
+    func testAReaderCanEmptyTheirLibraryAndStartAgain() {
+        app.tab("Library").tap()
+        app.buttons["Your Library"].tap()
+        for name in ["Come, Follow Me Old Testament 2026", "Old Testament", "New Testament", "Book of Mormon", "Doctrine and Covenants", "Pearl of Great Price"] {
+            app.buttons["Remove \(name)"].tap()
+        }
+        app.buttons["Done"].tap()
+
+        let add = app.buttons["Add a Book"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        app.buttons["Add Book of Mormon"].tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["1 Nephi"].waitForExistence(timeout: 5))
+    }
+
+    func testTheWeeklyCoverOpensThisWeekWithNoPlan() {
+        app.tab("Library").tap()
+        let thisWeek = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "This week, Oct 26 – Nov 1")).firstMatch
+        XCTAssertTrue(thisWeek.waitForExistence(timeout: 5))
+        thisWeek.tap()
+        XCTAssertFalse(app.navigationBars["Library"].waitForExistence(timeout: 2))
+    }
+
+    func testSettingsScrollsAllTheWayClearOfTheTabBar() {
+        app.openSettings()
+        let lastLine = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Scripture text is in the public domain")).firstMatch
+        for _ in 1...4 { app.swipeUp() }
+        XCTAssertTrue(lastLine.waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertLessThanOrEqual(lastLine.frame.maxY, app.descendants(matching: .any).matching(identifier: "Tab bar").firstMatch.frame.minY)
+    }
+
+    func testFindingAChapter() {
+        app.tab("Library").tap()
+        app.buttons["Find a Book"].tap()
+        let field = app.textFields["Search scriptures"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("Alma 32")
+        app.buttons["Alma 32"].tap()
+        XCTAssertTrue(chapterHeading("Alma, Chapter 32").waitForExistence(timeout: 5))
     }
 
     func testMakingAPlanForABookAndFinishingIt() {
@@ -155,28 +277,26 @@ final class VersedUITests: XCTestCase {
         app.buttons["Choose Something Else"].tap()
 
         // Pick a book from the picker. Obadiah is one short chapter.
-        app.buttons["Make Your Own Plan"].tap()
         app.buttons["Pick Old Testament"].tap()
         let book = app.buttons["Obadiah"]
         for _ in 1...5 where !(book.exists && book.isHittable) { app.swipeUp() }
         book.tap()
 
-        // The preview follows the choices.
+        // A one-chapter book can't fill 30 days, so it offers only what it can, and the preview follows the choices.
         XCTAssertTrue(app.buttons["Start Plan"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["30 Days"].exists)
+        XCTAssertTrue(app.buttons["1 Day"].exists)
         let preview = app.descendants(matching: .any).matching(identifier: "Plan preview").firstMatch
-        XCTAssertTrue(preview.label.contains("About 1 chapter a day"), "Got \(preview.label)")
+        XCTAssertTrue(preview.label.contains("1 chapter a day"), "Got \(preview.label)")
         app.buttons["Week"].tap()
-        XCTAssertTrue(preview.label.contains("About 1 chapter a week"), "Got \(preview.label)")
+        XCTAssertTrue(preview.label.contains("1 chapter a week"), "Got \(preview.label)")
         attachScreenshot(named: "plan-setup-book")
         app.buttons["Day"].tap()
         app.buttons["Start Plan"].tap()
 
-        // It waits on Today, and opens on its reading.
-        let row = app.buttons["Plan Obadiah"]
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
-        XCTAssertTrue((row.value as? String ?? "").hasPrefix("Day 1 of 30, Obadiah 1"), "Got \(row.value ?? "")")
-        row.tap()
+        // Starting it opens its reading.
         XCTAssertTrue(app.staticTexts["Swipe up to start reading"].waitForExistence(timeout: 5))
+        let row = app.buttons["Plan Obadiah"]
 
         // Opening card, chapter card, 21 verses, closing card.
         for _ in 1...24 { app.swipeUp() }
@@ -199,23 +319,24 @@ final class VersedUITests: XCTestCase {
         attachScreenshot(named: "today-two-plans")
 
         // Each keeps its own place: reading one doesn't move the other.
-        book.tap()
+        app.openPlan("Book of Mormon")
         XCTAssertTrue(app.staticTexts["Swipe up to start reading"].waitForExistence(timeout: 5))
         for _ in 1...3 { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["1 Nephi 1:2"].waitForExistence(timeout: 5))
         app.revealControls()
         app.goToToday()
-        weekly.tap()
+        app.openPlan("Come, Follow Me")
         XCTAssertTrue(app.staticTexts["Swipe up to start reading"].waitForExistence(timeout: 5))
         app.goToToday()
-        book.tap()
-        XCTAssertTrue(app.staticTexts["Swipe up to continue reading"].waitForExistence(timeout: 5))
-        app.swipeUp()
+        app.openPlan("Book of Mormon")
         XCTAssertTrue(app.staticTexts["1 Nephi 1:2"].waitForExistence(timeout: 5))
     }
 
     func testChangingAndRemovingAPlan() {
         relaunch(extraArguments: ["-seed-book-plan"])
+        XCTAssertTrue(app.buttons["Plan Book of Mormon"].waitForExistence(timeout: 10))
+        app.buttons["Plan Book of Mormon"].tap()
+        sleep(1)
         app.buttons["Plan details, Book of Mormon"].tap()
         XCTAssertTrue(app.navigationBars["Book of Mormon"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Day"].isSelected)
@@ -230,30 +351,110 @@ final class VersedUITests: XCTestCase {
         XCTAssertTrue((row.value as? String ?? "").hasPrefix("Week 1 of"), "Got \(row.value ?? "")")
 
         // Removing it leaves the other plan.
+        row.tap()
+        sleep(1)
         app.buttons["Plan details, Book of Mormon"].tap()
         let remove = app.buttons["Remove Plan"]
         for _ in 1...3 where !remove.isHittable { app.swipeUp() }
         remove.tap()
         app.sheets.buttons["Remove Plan"].firstMatch.tap()
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Today date"].waitForExistence(timeout: 5))
         XCTAssertFalse(row.waitForExistence(timeout: 1))
         XCTAssertTrue(app.buttons["Plan Come, Follow Me"].exists)
     }
 
     func testABookOffersAPlanWithoutRequiringOne() {
-        app.tab("Browse").tap()
+        app.tab("Library").tap()
         app.openVolume("Book of Mormon")
-        XCTAssertTrue(app.buttons["Make a Plan for All 15 Books"].waitForExistence(timeout: 5))
+        let volumePlan = app.buttons["Make a Plan for the Book of Mormon"]
+        XCTAssertTrue(volumePlan.waitForExistence(timeout: 5))
+        XCTAssertTrue(volumePlan.isHittable)
         app.buttons["Alma"].tap()
-        XCTAssertTrue(app.buttons["Make a Plan for This Book"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Make a Plan for Alma"].waitForExistence(timeout: 5))
 
         // A chapter still opens right away, with no plan asked for.
         app.buttons["Alma 32"].tap()
         XCTAssertTrue(chapterHeading("Alma, Chapter 32").waitForExistence(timeout: 5))
     }
 
+    func testBackFromABookReturnsToTheLibrary() {
+        app.tab("Library").tap()
+        app.openVolume("Book of Mormon")
+        app.buttons["Alma"].tap()
+        XCTAssertTrue(app.buttons["Make a Plan for Alma"].waitForExistence(timeout: 5))
+
+        // Back from a chapter returns to the book, and Back from the book returns to the covers.
+        app.buttons["Alma 32"].tap()
+        XCTAssertTrue(chapterHeading("Alma, Chapter 32").waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Make a Plan for Alma"].waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Cover Book of Mormon"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Today date"].exists)
+
+        // A plan opened from the Library stays in the Library, so Back returns here, not to Today.
+        app.openVolume("Pearl of Great Price")
+        app.buttons["Moses"].tap()
+        app.buttons["Make a Plan for Moses"].tap()
+        XCTAssertTrue(app.buttons["Start Plan"].waitForExistence(timeout: 5))
+        app.buttons["Start Plan"].tap()
+        XCTAssertTrue(app.staticTexts["Swipe up to start reading"].waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Moses"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Today date"].exists)
+    }
+
+    func testTheLibraryOffersToEditARunningPlan() {
+        // The weekly plan is seeded, so its cover offers to edit it, and editing stays in the Library.
+        app.tab("Library").tap()
+        let edit = app.buttons["Edit Plan for Come, Follow Me"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Make a Plan for Come, Follow Me"].exists)
+        edit.tap()
+        XCTAssertTrue(app.navigationBars["Come, Follow Me"].waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+
+        // A book with no plan still offers to make one.
+        app.openVolume("Book of Mormon")
+        XCTAssertTrue(app.buttons["Make a Plan for the Book of Mormon"].waitForExistence(timeout: 5))
+    }
+
+    func testTheFinishDateHasADoneButton() {
+        app.tab("Library").tap()
+        app.openVolume("Book of Mormon")
+        app.buttons["Make a Plan for the Book of Mormon"].tap()
+        app.buttons["By a Date"].tap()
+        let finishBy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Finish By")).firstMatch
+        XCTAssertTrue(finishBy.waitForExistence(timeout: 5))
+        finishBy.tap()
+
+        // The calendar opens with a checkmark "Done" under it, which closes it again.
+        let done = app.buttons["Finish By Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.datePickers.firstMatch.exists)
+        attachScreenshot(named: "plan-setup-finish-by-open")
+        done.tap()
+        sleep(1)
+        XCTAssertFalse(done.isHittable)
+        XCTAssertTrue(app.buttons["Start Plan"].exists)
+    }
+
+    func testThePaceSaysWhatItChanges() {
+        // The weekly plan follows the calendar, so its list is the schedule's weeks at either pace,
+        // and a line under Day and Week says what they change.
+        app.tab("Library").tap()
+        app.buttons["Edit Plan for Come, Follow Me"].tap()
+        XCTAssertTrue(app.staticTexts["Coming Weeks"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Coming Up"].exists)
+        let footer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Day splits each week")).firstMatch
+        for _ in 1...3 where !(footer.exists && footer.isHittable) { app.swipeUp() }
+        XCTAssertTrue(footer.exists)
+        attachScreenshot(named: "plan-details-pace")
+    }
+
     func testOpeningAWeekFromTheReadingSchedule() {
-        app.tab("Browse").tap()
+        app.buttons["Plan details, Come, Follow Me"].tap()
         app.scrollViews.buttons["Reading Schedule"].tap()
         XCTAssertTrue(app.navigationBars["Reading Schedule"].waitForExistence(timeout: 5))
 
@@ -309,18 +510,19 @@ final class VersedUITests: XCTestCase {
         for _ in 1...4 { app.swipeUp() }
         XCTAssertTrue(app.staticTexts["Jeremiah 31:3"].waitForExistence(timeout: 5))
         app.tab("Today").tap()
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Today date"].waitForExistence(timeout: 5))
 
-        app.tab("Browse").tap()
+        app.tab("Library").tap()
         app.openVolume("Book of Mormon")
-        XCTAssertFalse(app.navigationBars["Browse"].exists)
-        app.tab("Browse").tap()
-        XCTAssertTrue(app.navigationBars["Browse"].waitForExistence(timeout: 5))
+        app.buttons["Alma"].tap()
+        XCTAssertTrue(app.buttons["Alma 32"].waitForExistence(timeout: 5))
+        app.tab("Library").tap()
+        XCTAssertTrue(app.navigationBars["Library"].waitForExistence(timeout: 5))
     }
 
     /// Psalms is the longest book, so this also checks that opening near its end works.
     func testBrowseChapterMenuReachesEarlierChapters() {
-        app.tab("Browse").tap()
+        app.tab("Library").tap()
         app.openVolume("Old Testament")
         let psalms = app.buttons["Psalms"]
         for _ in 1...5 where !(psalms.exists && psalms.isHittable) { app.swipeUp() }
@@ -355,16 +557,12 @@ final class VersedUITests: XCTestCase {
         app.openWeekFromSchedule("Nov 9–15, Daniel 1–7")
         XCTAssertTrue(weekHeading(containing: "Daniel 1–7").waitForExistence(timeout: 5))
         app.goToToday()
-        app.buttons["Plan Come, Follow Me"].tap()
+        app.openPlan("Come, Follow Me")
 
-        // It opens on the This Week card, with the saved verse hidden underneath.
-        XCTAssertTrue(weekHeading(containing: "This Week").waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["Jeremiah 31:3"].exists)
-        XCTAssertTrue(app.staticTexts["Swipe up to continue reading"].exists)
-
-        // One swipe up lands on the saved verse, and the verses before it are still there.
-        app.swipeUp()
+        // Continue Reading opens right on the saved verse, not the week's opening card,
+        // and the verses before it are still there.
         XCTAssertTrue(app.staticTexts["Jeremiah 31:3"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Swipe up to continue reading"].exists)
         XCTAssertTrue(app.staticTexts["Jeremiah 31:3"].isHittable)
         app.swipeDown()
         XCTAssertTrue(app.staticTexts["Jeremiah 31:2"].waitForExistence(timeout: 5))
@@ -386,7 +584,13 @@ final class VersedUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Jeremiah 31:3"].waitForExistence(timeout: 5))
         app.revealControls()
         app.goToToday()
-        app.buttons["Plan Come, Follow Me"].tap()
+        app.openPlan("Come, Follow Me")
+
+        // Resuming opens on the verse. The week's start, with its sections, is in the chapter menu.
+        XCTAssertTrue(app.staticTexts["Jeremiah 31:3"].waitForExistence(timeout: 5))
+        app.revealControls()
+        app.buttons["Jeremiah 31"].tap()
+        app.buttons["Back to Week's Start"].tap()
         XCTAssertTrue(app.staticTexts["Swipe up to continue reading"].waitForExistence(timeout: 5))
 
         app.buttons["Jeremiah 36–39"].tap()
@@ -452,11 +656,8 @@ final class VersedUITests: XCTestCase {
         attachScreenshot(named: "streak-calendar")
         app.buttons["Done"].tap()
 
-        // Settings lives on Browse.
-        XCTAssertFalse(app.buttons["Settings"].exists)
+        // Settings is its own tab.
         app.openSettings()
-        app.buttons["Done"].tap()
-        XCTAssertTrue(app.navigationBars["Browse"].waitForExistence(timeout: 5))
     }
 
     func testSwipingFromTheOpeningCardReachesTheFirstVerse() {
@@ -488,65 +689,35 @@ final class VersedUITests: XCTestCase {
         XCTAssertTrue(tabBar.waitForNonExistence(timeout: 3))
     }
 
-    func testBrowseCoversOpenOnTheLastBookRead() {
-        // With nothing read yet, the middle book is in front, with a book's edge on each side.
-        app.tab("Browse").tap()
-        let bookOfMormon = app.showVolumeCover("Book of Mormon")
-        XCTAssertEqual(bookOfMormon.frame.midX, app.frame.midX, accuracy: 2)
+    func testBackIsAlwaysThereWhileReading() {
+        openPlan()
+        let tabBar = app.descendants(matching: .any).matching(identifier: "Tab bar").firstMatch
 
-        // Tapping an edge brings that book forward without opening it.
-        let edge = CGVector(dx: 0.03, dy: 0.5)
-        let dc = app.buttons["Doctrine and Covenants"]
-        dc.coordinate(withNormalizedOffset: edge).tap()
-        let isCentered = NSPredicate { _, _ in abs(dc.frame.midX - self.app.frame.midX) < 2 }
-        wait(for: [expectation(for: isCentered, evaluatedWith: nil)], timeout: 5)
-        XCTAssertTrue(app.navigationBars["Browse"].exists)
-
-        // Reading the plan's Jeremiah moves the covers to the Old Testament.
-        app.openWeeklyPlan()
-        XCTAssertTrue(app.staticTexts["Swipe up to start reading"].waitForExistence(timeout: 5))
-        for _ in 1...2 { app.swipeUp() }
+        // On a chapter opening and on a verse, with the tab bar stepped aside, "Back" is still showing.
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Back"].isHittable)
+        app.swipeUp()
         XCTAssertTrue(app.staticTexts["Jeremiah 31:1"].waitForExistence(timeout: 5))
-        app.tab("Browse").tap()
-        let oldTestament = app.buttons["Old Testament"]
-        XCTAssertTrue(oldTestament.waitForExistence(timeout: 5))
-        let oldIsCentered = NSPredicate { _, _ in abs(oldTestament.frame.midX - self.app.frame.midX) < 2 }
-        wait(for: [expectation(for: oldIsCentered, evaluatedWith: nil)], timeout: 5)
+        XCTAssertTrue(tabBar.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Back"].isHittable)
+
+        // One tap on it goes back to Today, without needing the tab bar.
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.staticTexts["Today date"].waitForExistence(timeout: 5))
     }
 
-    func testBrowseMovesToTheBookReadBeforeItsFirstVisit() {
-        // Read a plan before Browse has ever been on screen.
+    func testSharingAVerse() {
         openPlan()
-        for _ in 1...2 { app.swipeUp() }
+        app.swipeUp()
+        app.swipeUp()
         XCTAssertTrue(app.staticTexts["Jeremiah 31:1"].waitForExistence(timeout: 5))
 
-        // The Old Testament is in front, and a single tap opens it.
-        app.tab("Browse").tap()
-        let oldTestament = app.showVolumeCover("Old Testament")
-        let isCentered = NSPredicate { _, _ in abs(oldTestament.frame.midX - self.app.frame.midX) < 2 }
-        wait(for: [expectation(for: isCentered, evaluatedWith: nil)], timeout: 5)
-        attachScreenshot(named: "browse-first-visit")
-        oldTestament.tap()
-        XCTAssertTrue(app.buttons["Genesis"].waitForExistence(timeout: 5))
-    }
-
-    func testBrowseCoverAndDotsAgreeAfterReadingElsewhere() {
-        // Browse has been on screen, then the reader goes off to read a plan.
-        app.tab("Browse").tap()
-        XCTAssertTrue(app.buttons["weekly-reading"].waitForExistence(timeout: 5))
-        openPlan()
-        for _ in 1...2 { app.swipeUp() }
-        XCTAssertTrue(app.staticTexts["Jeremiah 31:1"].waitForExistence(timeout: 5))
-
-        // Coming back, the book they were reading is in front, and one tap opens it.
-        app.tab("Browse").tap()
-        attachScreenshot(named: "browse-back-at-once")
-        let oldTestament = app.showVolumeCover("Old Testament")
-        sleep(2)
-        attachScreenshot(named: "browse-back-settled")
-        XCTAssertEqual(oldTestament.frame.midX, app.frame.midX, accuracy: 2)
-        oldTestament.tap()
-        XCTAssertTrue(app.buttons["Genesis"].waitForExistence(timeout: 5))
+        // The tray above the heart opens the phone's share sheet.
+        XCTAssertTrue(app.buttons["Share verse"].waitForExistence(timeout: 5))
+        onScreen(app.buttons.matching(identifier: "Share verse")).tap()
+        let shareSheet = app.otherElements["ActivityListView"]
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: 5) || app.buttons["Copy"].waitForExistence(timeout: 5))
     }
 
     func testChoosingAnAppearance() {
@@ -561,8 +732,6 @@ final class VersedUITests: XCTestCase {
             attachScreenshot(named: "appearance-\(option)")
         }
 
-        app.buttons["Done"].tap()
-        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
     }
 
     func testAppearanceIsRememberedAfterRelaunch() {
@@ -571,7 +740,7 @@ final class VersedUITests: XCTestCase {
 
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.navigationBars["Today"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Today date"].waitForExistence(timeout: 10))
         attachScreenshot(named: "appearance-after-relaunch")
 
         // Put the default back so the simulator is left as it was.
@@ -637,12 +806,12 @@ final class VersedUITests: XCTestCase {
         let reminder = app.switches["Daily reminder"]
         // Settings stay on the simulator between runs, so start from off in case a run stopped early.
         if reminder.value as? String == "1" {
-            reminder.switches.firstMatch.tap()
+            reminder.tap()
         }
         XCTAssertEqual(reminder.value as? String, "0")
         XCTAssertFalse(app.buttons["Time Picker"].exists, "The time only shows once the reminder is on.")
 
-        reminder.switches.firstMatch.tap()
+        reminder.tap()
 
         // iOS asks for permission the first time only. Allow it if it asks.
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"]
@@ -655,11 +824,11 @@ final class VersedUITests: XCTestCase {
         attachScreenshot(named: "daily-reminder-on")
 
         // Turn it back off so the simulator is left as it was.
-        reminder.switches.firstMatch.tap()
+        reminder.tap()
         XCTAssertFalse(app.buttons["Time Picker"].waitForExistence(timeout: 2))
     }
 
-    static let independenceNotice = "The Come, Follow Me plan follows the Church’s published reading schedule. Versed is an independent app and is not made, approved, or endorsed by The Church of Jesus Christ of Latter-day Saints."
+    static let independenceNotice = "The Come, Follow Me plan follows the published reading schedule of The Church of Jesus Christ of Latter-day Saints. Versed is an independent app and is not made, approved, or endorsed by The Church of Jesus Christ of Latter-day Saints."
 
     /// The week intro card's heading, which VoiceOver reads as one line: "This Week, Daniel 1–7, Nov 9–15".
     /// A chapter's title card, which VoiceOver reads as one heading: "Alma, Chapter 32".

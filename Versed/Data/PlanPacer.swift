@@ -13,12 +13,14 @@ enum PlanPacer {
         guard lengths.count > 1 else { return weights.count }
 
         let target = Double(weights.reduce(0, +)) * Double(first) / Double(lengths.reduce(0, +))
+        // Leaves at least one chapter for each period after this one, so a plan never runs out early.
+        let most = max(weights.count - (lengths.count - 1), 1)
         var taken = 0
         var total = 0
         for weight in weights {
             // Stops at whichever chapter end lands closest to an even share, always reading at least one.
             let isCloserToStop = taken > 0 && Double(total + weight) - target > target - Double(total)
-            if isCloserToStop { break }
+            if isCloserToStop || taken == most { break }
             total += weight
             taken += 1
         }

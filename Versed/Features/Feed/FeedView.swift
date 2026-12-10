@@ -38,10 +38,13 @@ struct FeedView: View {
     ///   - showsFirstPageOnResume: When opening partway through, show the first page anyway, laid over
     ///     the feed. The feed is already at `itemID` underneath, so swiping the cover away lands there
     ///     without a glimpse of the pages in between.
+    ///   - keepsPlaceUnderFirstPage: Whether going back to the first page lays it over the feed, so the
+    ///     reader's place stays underneath. Follows `showsFirstPageOnResume` unless set.
     init(
         items: [FeedItem],
         startingAt itemID: FeedItem.ID? = nil,
         showsFirstPageOnResume: Bool = false,
+        keepsPlaceUnderFirstPage: Bool? = nil,
         navigation: FeedNavigation,
         closingActions: ReadingClosingCard.Actions = .init(),
         onPageChange: @escaping (FeedItem.ID) -> Void = { _ in }
@@ -49,7 +52,7 @@ struct FeedView: View {
         self.items = items
         self.onPageChange = onPageChange
         self.navigation = navigation
-        usesCover = showsFirstPageOnResume
+        usesCover = keepsPlaceUnderFirstPage ?? showsFirstPageOnResume
         self.closingActions = closingActions
         let start = items.contains { $0.id == itemID } ? itemID : nil
         _currentItemID = State(initialValue: start)
@@ -98,7 +101,7 @@ struct FeedView: View {
         }
         .scrollIndicators(.hidden)
         .hidesScrollEdgeEffects()
-        .background(Color.appBackground)
+        .background { PaperSurface() }
         .ignoresSafeArea()
         .accessibilityHidden(showsCover)
         .overlay(alignment: .bottom) {
@@ -186,7 +189,10 @@ struct FeedView: View {
                 dismissCover()
             }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.appBackground)
+                .background {
+                    // The first page is laid over the feed, so its edge casts a shadow as it slides away.
+                    PaperSurface().shadow(color: .cardShadow, radius: 14)
+                }
                 .contentShape(Rectangle())
                 .offset(y: coverOffset)
                 .gesture(

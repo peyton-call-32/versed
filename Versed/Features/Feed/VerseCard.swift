@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One verse, filling the screen. Double-tap or tap the heart to save it; a single tap brings
-/// back the controls that step aside while reading.
+/// One verse, filling the screen. Double-tap or tap the heart to save it, and tap the tray above
+/// the heart to share it. A single tap brings back the controls that step aside while reading.
 struct VerseCard: View {
     let verse: Verse
     let isSaved: Bool
@@ -54,8 +54,7 @@ struct VerseCard: View {
         .onTapGesture(perform: onTap)
         .overlay {
             if let burst {
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 84))
+                GlyphView(.heart, size: 84, fill: 1)
                     .foregroundStyle(.brand)
                     .rotationEffect(.degrees(reduceMotion ? 0 : -8))
                     .position(burst.location)
@@ -71,7 +70,7 @@ struct VerseCard: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            heartButton
+            pageButtons
         }
         // A soft tap when saving, and just a tick when taking it back.
         .sensoryFeedback(trigger: isSaved) { _, nowSaved in
@@ -79,22 +78,41 @@ struct VerseCard: View {
         }
     }
 
+    /// Share sits right above the heart, and both stay in one place, just above the band that holds
+    /// the progress line or the tab bar.
+    private var pageButtons: some View {
+        VStack(spacing: 4) {
+            shareButton
+            heartButton
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.trailing, Hardcover.margin - 12)
+        .padding(.bottom, screenInsets.bottom + VersedTabBar.height + 4)
+    }
+
+    /// Opens the phone's share sheet with the verse and its reference, ready to text or post.
+    private var shareButton: some View {
+        ShareLink(item: verse.shareText) {
+            GlyphView(.share, size: 23, lineWidth: 1.2)
+                .foregroundStyle(.brand)
+                .frame(width: 48, height: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Share verse")
+    }
+
     private var heartButton: some View {
         Button(action: onHeartTap) {
-            Image(systemName: isSaved ? "heart.fill" : "heart")
-                .font(.system(size: 24, weight: .light))
+            GlyphView(.heart, size: 25, lineWidth: 1.2, fill: isSaved ? 1 : 0)
                 .foregroundStyle(.brand)
-                .contentTransition(.symbolEffect(.replace))
-                .symbolEffect(.bounce, value: isSaved)
+                // The ink pours in with a small lift; taking it back just settles.
+                .animation(reduceMotion ? nil : .spring(duration: 0.34, bounce: 0.45), value: isSaved)
                 .frame(width: 48, height: 48)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isSaved ? "Remove from saved" : "Save verse")
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .padding(.trailing, Hardcover.margin - 12)
-        // Stays in one place, just above the band that holds the progress line or the tab bar.
-        .padding(.bottom, screenInsets.bottom + VersedTabBar.height + 4)
     }
 
     private func showHeartBurst(at location: CGPoint) {

@@ -25,7 +25,7 @@ final class DesignAuditUITests: XCTestCase {
         if let size = ProcessInfo.processInfo.environment["VERSED_AUDIT_TEXT_SIZE"] {
             textSize = ["-UIPreferredContentSizeCategoryName", size]
         }
-        app.launchArguments = ["-ui-testing", "-today", "2026-10-28", "-appearance", appearance, "-seed-weekly-plan", "-seed-book-plan"] + textSize + extra
+        app.launchArguments = ["-ui-testing", "-today", "2026-10-28", "-appearance", appearance, "-seed-weekly-plan", "-seed-book-plan", "-seed-streak"] + textSize + extra
         app.launch()
     }
 
@@ -53,13 +53,14 @@ final class DesignAuditUITests: XCTestCase {
     func test2Week() {
         launch()
         shoot("09-today")
+        app.buttons["Plan Book of Mormon"].tap()
+        shoot("09-today-second-open")
+        app.buttons["Plan Book of Mormon"].tap()
+        shoot("09-today-all-closed")
+        app.buttons["Plan Book of Mormon"].tap()
+        sleep(1)
         app.buttons["Plan details, Book of Mormon"].tap()
         shoot("09-plan-details")
-        app.terminate()
-
-        launch()
-        app.buttons["Plan Book of Mormon"].tap()
-        shoot("09-plan-open")
         app.terminate()
 
         launch()
@@ -88,17 +89,19 @@ final class DesignAuditUITests: XCTestCase {
         shoot("30-saved")
     }
 
+    func test2bDoneStates() {
+        launch(["-seed-done-first"])
+        shoot("09-today-one-done")
+        app.terminate()
+        launch(["-seed-done-all"])
+        shoot("09-today-all-done")
+        app.buttons["Plan Come, Follow Me"].tap()
+        shoot("09-today-read-ahead")
+    }
+
     func test3Browse() {
         launch()
-        app.tab("Browse").tap()
-        shoot("20-browse")
-        app.buttons["weekly-reading"].tap()
-        shoot("20-setup-weekly")
-        app.buttons["Start from the Beginning"].tap()
-        shoot("20-setup-beginning")
-        app.buttons["Cancel"].tap()
-        sleep(1)
-        app.buttons["Make Your Own Plan"].tap()
+        app.buttons["Add a Plan"].tap()
         shoot("20-picker")
         app.buttons["Pick Old Testament"].tap()
         shoot("20-picker-books")
@@ -108,16 +111,23 @@ final class DesignAuditUITests: XCTestCase {
         shoot("20-setup-book-date")
         app.buttons["Cancel"].tap()
         sleep(1)
-        app.showVolumeCover("Book of Mormon")
-        shoot("20-browse-scriptures")
-        app.swipeDown()
+        app.tab("Library").tap()
+        shoot("20-library")
+        app.buttons["Your Library"].tap()
+        shoot("20-your-library")
+        app.buttons["Remove Pearl of Great Price"].tap()
+        shoot("20-your-library-removed")
+        app.buttons["Add Pearl of Great Price"].tap()
+        app.buttons["Done"].tap()
         sleep(1)
-        app.scrollViews.buttons["Reading Schedule"].tap()
-        shoot("21-schedule")
-        app.terminate()
-
-        launch()
-        app.tab("Browse").tap()
+        app.buttons["Find a Book"].tap()
+        shoot("20-find")
+        app.textFields["Search scriptures"].typeText("Alma 32")
+        shoot("20-find-results")
+        app.buttons["Cancel"].tap()
+        sleep(1)
+        app.openVolume("Doctrine and Covenants")
+        shoot("21-sections")
         app.openVolume("Book of Mormon")
         shoot("22-books")
         app.buttons["Alma"].tap()
@@ -131,6 +141,9 @@ final class DesignAuditUITests: XCTestCase {
         shoot("25-browse-verse")
         app.revealControls()
         shoot("26-browse-verse-revealed")
+        app.tab("Library").tap()
+        app.tab("Library").tap()
+        shoot("27-browse-continue")
     }
 
     func test4SavedEmptyAndSettings() {
@@ -139,7 +152,12 @@ final class DesignAuditUITests: XCTestCase {
         shoot("31-saved-empty")
         app.openSettings()
         shoot("40-settings")
-        app.swipeUp()
+        app.buttons["Reorder Plans"].tap()
+        shoot("40-reorder")
+        app.navigationBars.buttons.firstMatch.tap()
+        sleep(1)
+        for _ in 1...4 { app.swipeUp() }
+        sleep(1)
         shoot("41-settings-bottom")
     }
 
@@ -178,16 +196,57 @@ final class DesignAuditUITests: XCTestCase {
         step("reveal-2") { app.revealControls() }
         step("go-to-open") { app.buttons["Chapter menu"].tap() }
         step("go-to-close") { app.buttons["Done"].tap() }
-        step("tab-browse") { app.tab("Browse").tap() }
-        step("cover-swipe") { app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.35)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.35))) }
-        step("cover-open") { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap() }
-        step("cover-back") { app.navigationBars.buttons.firstMatch.tap() }
+        step("tab-today-return") { app.goToToday() }
+        step("plan-open-second") { app.buttons["Plan Book of Mormon"].tap() }
+        step("plan-close") { app.buttons["Plan Book of Mormon"].tap() }
+        step("plan-open-first") { app.buttons["Plan Come, Follow Me"].tap() }
+        step("plan-details") { app.buttons["Plan details, Come, Follow Me"].tap() }
+        step("plan-details-back") { app.navigationBars.buttons.firstMatch.tap() }
+        step("ribbon") { app.buttons["Streak"].tap() }
+        step("ribbon-close") { app.buttons["Done"].tap() }
+        step("tab-browse") { app.tab("Library").tap() }
+        step("cover-next") { app.buttons["Cover Old Testament"].tap() }
+        step("book-open") { app.buttons["Genesis"].tap() }
+        step("book-back") { app.navigationBars.buttons.firstMatch.tap() }
         step("tab-saved") { app.tab("Saved").tap() }
+        step("tab-settings") { app.tab("Settings").tap() }
         step("tab-today") { app.tab("Today").tap() }
-        step("settings-tab") { app.tab("Browse").tap() }
-        step("settings-open") { app.buttons["Settings"].tap() }
-        step("settings-close") { app.buttons["Done"].tap() }
         sleep(2)
         try? log.write(to: outputFolder.appendingPathComponent("\(appearance)-motion.log"), atomically: true, encoding: .utf8)
+    }
+
+    /// Swipes through the Library's covers and back, for a screen recording of the change between books.
+    func test7LibrarySwipes() {
+        launch()
+        app.tab("Library").tap()
+        sleep(2)
+        let covers = app.descendants(matching: .any)["Library Covers"].firstMatch
+        for _ in 0..<3 {
+            covers.swipeLeft(velocity: .slow)
+            sleep(1)
+        }
+        for _ in 0..<3 {
+            covers.swipeRight()
+            sleep(1)
+        }
+    }
+
+    /// The weekly schedule's cover in the Library, to check its list matches the other books'.
+    func test8LibraryWeeklyCourse() {
+        launch()
+        app.tab("Library").tap()
+        sleep(2)
+        let covers = app.descendants(matching: .any)["Library Covers"].firstMatch
+        // The weekly plan is seeded, so its row offers to edit it.
+        let makePlan = app.buttons["Edit Plan for Come, Follow Me"]
+        for _ in 0..<8 where !makePlan.exists {
+            covers.swipeLeft()
+            sleep(1)
+        }
+        XCTAssertTrue(makePlan.exists)
+        shoot("library-weekly-course")
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        start.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        shoot("library-weekly-course-scrolled")
     }
 }

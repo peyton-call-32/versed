@@ -27,12 +27,24 @@ struct UpcomingReading: Hashable, Sendable {
     let label: String
 }
 
+/// How long what's left of a reading should take.
+struct PlanReadingTime: Hashable, Sendable {
+    let minutes: Int
+    /// Whether any of this reading has been read yet.
+    let hasStarted: Bool
+
+    /// "About 8 minutes", or "15 minutes left" partway through.
+    var text: String {
+        let amount = minutes == 1 ? "1 minute" : "\(minutes) minutes"
+        return hasStarted ? "\(amount) left" : "About \(amount)"
+    }
+}
+
 /// What a plan's setup screen says about the choices made so far.
 struct PlanPreview: Hashable, Sendable {
-    /// "About 3 chapters a day."
-    let summary: String
-    /// "Finishes Feb 3, 2027."
-    let finish: String?
+    /// One line with the pace and the finish together, so changing either shows in the same place:
+    /// "About 3 chapters a day, finishing Feb 3, 2027."
+    let text: String
 }
 
 /// Works out each plan's reading from its choices and progress. Nothing is stored ahead of time,
@@ -46,7 +58,7 @@ struct PlanEngine: Sendable {
 
     func title(of source: PlanSource) -> String {
         switch source {
-        case .weeklySchedule: WeeklyCover.title
+        case .weeklySchedule: WeeklyPlanName.title
         case .volume(let id): library.volume(id: id)?.title ?? ""
         case .book(let id): library.book(id: id)?.name ?? ""
         }
@@ -149,6 +161,25 @@ struct PlanEngine: Sendable {
         case .weeklySchedule(let course?): return ownPaceUpcoming(state, course: course, limit: limit)
         case .volume, .book: return deadlineUpcoming(state, limit: limit, today: today)
         }
+    }
+
+    // MARK: - How long a reading takes
+
+    /// A verse takes about six seconds to read and swipe past.
+    private static let secondsPerVerse = 6
+
+    /// How long the rest of this period's reading should take, or `nil` once the plan is finished.
+    func readingTime(of state: PlanState, today: Date = VersedApp.today) -> PlanReadingTime? {
+        let state = rolledForward(state, today: today)
+        guard let reading = status(of: state, today: today).reading else { return nil }
+        let read = min(max(state.unitsRead - reading.firstUnit, 0), reading.passages.count)
+        let verses = reading.passages.dropFirst(read).reduce(0) { $0 + weight(of: $1) }
+        return PlanReadingTime(minutes: max(Int((Double(verses * Self.secondsPerVerse) / 60).rounded(.up)), 1), hasStarted: read > 0)
+    }
+
+    /// "Chapter", or "Section" for the Doctrine and Covenants.
+    func chapterWord(of state: PlanState, today: Date = VersedApp.today) -> String {
+        status(of: state, today: today).reading?.passages.first.flatMap { library.book(id: $0.bookID)?.chapterWord } ?? "Chapter"
     }
 
     // MARK: - Chapters
@@ -495,18 +526,16 @@ struct PlanEngine: Sendable {
         switch source {
         case .weeklySchedule(course: nil):
             return PlanPreview(
-                summary: pace == .week
+                text: pace == .week
                     ? "A new reading each Monday, on the same dates as the schedule."
-                    : "Each week’s chapters, shared across its days.",
-                finish: nil
+                    : "Each week’s chapters, shared across its days."
             )
         case .weeklySchedule(let course?):
             let count = schedule.weeks.filter { $0.course == course }.count
             return PlanPreview(
-                summary: pace == .week
+                text: pace == .week
                     ? "\(count) weeks at your own pace. Week 1 starts now, and a week waits until you finish it."
-                    : "\(count) weeks at your own pace, with each week shared across seven days. Week 1 starts now.",
-                finish: nil
+                    : "\(count) weeks at your own pace, with each week shared across seven days. Week 1 starts now."
             )
         case .volume, .book:
             let units = units(of: source)
@@ -515,13 +544,40 @@ struct PlanEngine: Sendable {
             let chunks = PlanPacer.chunks(weights: weights(of: units), lengths: periods.map(\.length))
             let average = Int((Double(units.count) / Double(max(chunks.count, 1))).rounded())
             let word = unitWord(for: source, count: average)
+            let period = pace.label.lowercased()
+            // One whole chapter per day or week is as slow as a plan goes, so say it plainly.
+            let isOnePerPeriod = !units.isEmpty && chunks.count == units.count
             let lastPeriod = chunks.isEmpty ? nil : periods[chunks.count - 1]
             let lastDay = lastPeriod.flatMap { dates.calendar.date(byAdding: .day, value: $0.length - 1, to: $0.start) }
-            return PlanPreview(
-                summary: "About \(average) \(word) a \(pace.label.lowercased()).",
-                finish: lastDay.map { "Finishes \(dates.shortDate($0, relativeTo: today))." }
-            )
+            // A date later than the chapters can fill finishes early, so the preview says why.
+            let endsEarly = lastPeriod != nil && chunks.count < periods.count
+            let allChapters = "all \(units.count) \(unitWord(for: source, count: units.count))"
+            let rate = isOnePerPeriod ? "1 \(word) a \(period)" : "About \(average) \(word) a \(period)"
+            guard let lastDay else { return PlanPreview(text: "\(rate).") }
+            let date = dates.shortDate(lastDay, relativeTo: today)
+            return PlanPreview(text: endsEarly ? "\(rate), finishing \(date) after \(allChapters)." : "\(rate), finishing \(date).")
         }
+    }
+
+    /// The latest a plan can finish while each day or week still holds a whole chapter: one chapter
+    /// per period. Any later and it would run out early, so setup offers nothing past it.
+    func latestFinish(chapters: Int, pace: PlanPace, from start: Date) -> Date {
+        let span = pace == .day ? chapters : chapters * 7
+        guard chapters > 0, let far = dates.calendar.date(byAdding: .day, value: span, to: start) else { return start }
+        let periods = dates.periods(from: start, through: far, pace: pace)
+        let last = periods[min(chapters, periods.count) - 1]
+        return dates.calendar.date(byAdding: .day, value: last.length - 1, to: last.start) ?? start
+    }
+
+    /// The latest a new plan for `source` can finish. See `latestFinish(chapters:pace:from:)`.
+    func latestFinish(of source: PlanSource, pace: PlanPace, today: Date = VersedApp.today) -> Date {
+        latestFinish(chapters: units(of: source).count, pace: pace, from: today)
+    }
+
+    /// The latest a running plan can move its finish date to, given the chapters it has left.
+    func latestFinish(of state: PlanState, today: Date = VersedApp.today) -> Date {
+        let left = units(of: state.source).count - rolledForward(state, today: today).periodStart
+        return latestFinish(chapters: max(left, 1), pace: state.pace, from: today)
     }
 
     private func unitWord(for source: PlanSource, count: Int) -> String {

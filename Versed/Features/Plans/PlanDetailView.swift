@@ -18,33 +18,31 @@ struct PlanDetailView: View {
         let status = engine.status(of: state)
         let upcoming = engine.upcoming(for: state)
         ScrollView {
-            VStack(spacing: 22) {
+            VStack(spacing: Hardcover.sectionSpacing) {
                 LedgerSection(title: "Progress") {
                     LedgerRowLabel(title: status.periodText, detail: "\(Int((status.progress * 100).rounded()))% read", symbol: nil)
                     if let reading = status.reading {
-                        LedgerRule()
                         LedgerRowLabel(title: reading.displayLabel, detail: status.doneText ?? "Up next", symbol: nil)
                     }
                 }
 
                 if !upcoming.isEmpty {
-                    LedgerSection(title: "Coming Up") {
+                    LedgerSection(title: followsCalendar ? "Coming Weeks" : "Coming Up") {
                         ForEach(upcoming, id: \.self) { item in
-                            if item != upcoming.first { LedgerRule() }
-                            LedgerRowLabel(title: item.when, detail: item.label, symbol: nil)
+                            LedgerRowLabel(title: item.when, detail: item.label, symbol: nil, hasLeader: true)
                         }
                     }
                 }
 
                 if !status.isFinished {
-                    LedgerSection(title: "Read By") {
+                    LedgerSection(title: "Read By", footer: paceFooter) {
                         BlockPicker(options: PlanPace.allCases, selection: paceBinding) { $0.label }
                     }
                 }
 
                 if state.finishDay != nil, !status.isFinished {
                     LedgerSection(title: "Finish", footer: "Change the date anytime. The reading left spreads across the days left.") {
-                        DateRow(title: "Finish By", date: finishBinding, earliest: VersedApp.today)
+                        DateRow(title: "Finish By", date: finishBinding, earliest: VersedApp.today, latest: engine.latestFinish(of: state))
                     }
                 }
 
@@ -65,7 +63,7 @@ struct PlanDetailView: View {
                 .buttonStyle(.secondary)
 
                 if state.source.isWeeklySchedule {
-                    Text(WeeklyCover.notice)
+                    Text(WeeklyPlanName.notice)
                         .font(.versedNote)
                         .foregroundStyle(.secondaryText)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -87,6 +85,16 @@ struct PlanDetailView: View {
         } message: {
             Text("Your saved verses and streak stay.")
         }
+    }
+
+    /// The weekly plan that follows the calendar: its weeks keep the schedule's dates at either pace.
+    private var followsCalendar: Bool { state.source == .weeklySchedule(course: nil) }
+
+    /// What Day and Week change, so it's clear the toggle splits the reading rather than moving the plan.
+    private var paceFooter: String {
+        followsCalendar
+            ? "Day splits each week’s chapters across its seven days. The weeks keep the schedule’s dates."
+            : "Day or Week sets how often a new reading comes."
     }
 
     private var paceBinding: Binding<PlanPace> {
