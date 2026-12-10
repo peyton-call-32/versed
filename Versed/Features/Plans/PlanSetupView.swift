@@ -186,17 +186,11 @@ struct PlanSetupView: View {
 
     private var preview: some View {
         let text = engine.preview(source: chosenSource, pace: pace, finish: finish)
-        return VStack(spacing: 4) {
-            Text(text.summary)
-                .font(.versedRow)
-                .foregroundStyle(.brand)
-            if let finish = text.finish {
-                Text(finish)
-                    .font(.versedDetail)
-                    .foregroundStyle(.secondaryText)
-            }
-        }
-        .multilineTextAlignment(.center)
+        return Text(text.text)
+            .font(.versedRow)
+            .foregroundStyle(.brand)
+            .fixedSize(horizontal: false, vertical: true)
+            .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .padding(.top, 6)
         .accessibilityElement(children: .combine)

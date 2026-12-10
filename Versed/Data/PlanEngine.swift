@@ -42,10 +42,9 @@ struct PlanReadingTime: Hashable, Sendable {
 
 /// What a plan's setup screen says about the choices made so far.
 struct PlanPreview: Hashable, Sendable {
-    /// "About 3 chapters a day."
-    let summary: String
-    /// "Finishes Feb 3, 2027."
-    let finish: String?
+    /// One line with the pace and the finish together, so changing either shows in the same place:
+    /// "About 3 chapters a day, finishing Feb 3, 2027."
+    let text: String
 }
 
 /// Works out each plan's reading from its choices and progress. Nothing is stored ahead of time,
@@ -527,18 +526,16 @@ struct PlanEngine: Sendable {
         switch source {
         case .weeklySchedule(course: nil):
             return PlanPreview(
-                summary: pace == .week
+                text: pace == .week
                     ? "A new reading each Monday, on the same dates as the schedule."
-                    : "Each week’s chapters, shared across its days.",
-                finish: nil
+                    : "Each week’s chapters, shared across its days."
             )
         case .weeklySchedule(let course?):
             let count = schedule.weeks.filter { $0.course == course }.count
             return PlanPreview(
-                summary: pace == .week
+                text: pace == .week
                     ? "\(count) weeks at your own pace. Week 1 starts now, and a week waits until you finish it."
-                    : "\(count) weeks at your own pace, with each week shared across seven days. Week 1 starts now.",
-                finish: nil
+                    : "\(count) weeks at your own pace, with each week shared across seven days. Week 1 starts now."
             )
         case .volume, .book:
             let units = units(of: source)
@@ -555,13 +552,10 @@ struct PlanEngine: Sendable {
             // A date later than the chapters can fill finishes early, so the preview says why.
             let endsEarly = lastPeriod != nil && chunks.count < periods.count
             let allChapters = "all \(units.count) \(unitWord(for: source, count: units.count))"
-            return PlanPreview(
-                summary: isOnePerPeriod ? "1 \(word) a \(period)." : "About \(average) \(word) a \(period).",
-                finish: lastDay.map { day in
-                    let date = dates.shortDate(day, relativeTo: today)
-                    return endsEarly ? "Finishes \(date), after \(allChapters)." : "Finishes \(date)."
-                }
-            )
+            let rate = isOnePerPeriod ? "1 \(word) a \(period)" : "About \(average) \(word) a \(period)"
+            guard let lastDay else { return PlanPreview(text: "\(rate).") }
+            let date = dates.shortDate(lastDay, relativeTo: today)
+            return PlanPreview(text: endsEarly ? "\(rate), finishing \(date) after \(allChapters)." : "\(rate), finishing \(date).")
         }
     }
 
