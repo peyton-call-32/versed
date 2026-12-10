@@ -442,6 +442,19 @@ final class VersedUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Start Plan"].exists)
     }
 
+    func testThePaceSaysWhatItChanges() {
+        // The weekly plan follows the calendar, so its list is the schedule's weeks at either pace,
+        // and a line under Day and Week says what they change.
+        app.tab("Library").tap()
+        app.buttons["Edit Plan for Come, Follow Me"].tap()
+        XCTAssertTrue(app.staticTexts["Coming Weeks"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Coming Up"].exists)
+        let footer = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Day splits each week")).firstMatch
+        for _ in 1...3 where !(footer.exists && footer.isHittable) { app.swipeUp() }
+        XCTAssertTrue(footer.exists)
+        attachScreenshot(named: "plan-details-pace")
+    }
+
     func testOpeningAWeekFromTheReadingSchedule() {
         app.buttons["Plan details, Come, Follow Me"].tap()
         app.scrollViews.buttons["Reading Schedule"].tap()

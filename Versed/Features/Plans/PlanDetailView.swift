@@ -27,7 +27,7 @@ struct PlanDetailView: View {
                 }
 
                 if !upcoming.isEmpty {
-                    LedgerSection(title: "Coming Up") {
+                    LedgerSection(title: followsCalendar ? "Coming Weeks" : "Coming Up") {
                         ForEach(upcoming, id: \.self) { item in
                             LedgerRowLabel(title: item.when, detail: item.label, symbol: nil, hasLeader: true)
                         }
@@ -35,7 +35,7 @@ struct PlanDetailView: View {
                 }
 
                 if !status.isFinished {
-                    LedgerSection(title: "Read By") {
+                    LedgerSection(title: "Read By", footer: paceFooter) {
                         BlockPicker(options: PlanPace.allCases, selection: paceBinding) { $0.label }
                     }
                 }
@@ -85,6 +85,16 @@ struct PlanDetailView: View {
         } message: {
             Text("Your saved verses and streak stay.")
         }
+    }
+
+    /// The weekly plan that follows the calendar: its weeks keep the schedule's dates at either pace.
+    private var followsCalendar: Bool { state.source == .weeklySchedule(course: nil) }
+
+    /// What Day and Week change, so it's clear the toggle splits the reading rather than moving the plan.
+    private var paceFooter: String {
+        followsCalendar
+            ? "Day splits each week’s chapters across its seven days. The weeks keep the schedule’s dates."
+            : "Day or Week sets how often a new reading comes."
     }
 
     private var paceBinding: Binding<PlanPace> {
