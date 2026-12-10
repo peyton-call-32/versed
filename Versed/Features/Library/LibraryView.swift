@@ -6,12 +6,13 @@ import SwiftUI
 struct LibraryView: View {
     let library: ScriptureLibrary
     let schedule: ReadingSchedule
-    /// Shows Today, opening a plan that was just started or already going.
-    let showToday: (String) -> Void
+    /// Switches to the Today tab, from the end of a plan's reading.
+    let showToday: () -> Void
     /// The screens open on top of the Library. Emptying it goes back to the covers.
     @Binding var path: [Route]
 
     @Query private var positions: [ReadingPosition]
+    @Query private var plans: [ReadingPlan]
     @AppStorage(Library.storageKey) private var storedBooks = Library.starting
     @AppStorage(LibraryCarousel.storageKey) private var openBookID = ""
     /// The one sheet open over the Library. iOS can close a sheet when a neighboring one updates, so they share this.
@@ -44,6 +45,10 @@ struct LibraryView: View {
         case reading(ChapterID)
         /// Reopens the feed on a saved page.
         case resume(FeedItem.ID)
+        /// A plan's reading, kept in the Library so Back returns here.
+        case planReading(String)
+        case planDetails(String)
+        case schedule
     }
 
     private var engine: PlanEngine { PlanEngine(library: library, schedule: schedule) }
@@ -209,7 +214,8 @@ struct LibraryView: View {
             }
             .versedSheet()
         case .setup(let source):
-            PlanSetupView(engine: engine, source: source, onOpenPlan: showToday)
+            // Starting a plan goes straight into its reading, here in the Library.
+            PlanSetupView(engine: engine, source: source) { path.append(.planReading($0)) }
                 .versedSheet()
         }
     }
@@ -217,7 +223,7 @@ struct LibraryView: View {
     /// Opens the plan for a book or volume if there is one, or sets one up.
     private func startOrOpenPlan(for source: PlanSource) {
         if let plan = ReadingPlanStore(context: modelContext, engine: engine).plan(for: source) {
-            showToday(plan.id)
+            path.append(.planReading(plan.id))
         } else {
             sheet = .setup(source)
         }
@@ -228,7 +234,7 @@ struct LibraryView: View {
     private func startOrOpenWeeklyPlan(course: String) {
         let store = ReadingPlanStore(context: modelContext, engine: engine)
         if let plan = store.plan(for: .weeklySchedule(course: nil)) ?? store.plan(for: .weeklySchedule(course: course)) {
-            showToday(plan.id)
+            path.append(.planReading(plan.id))
         } else {
             sheet = .setup(.weeklySchedule(course: nil))
         }
@@ -262,6 +268,31 @@ struct LibraryView: View {
             if let chapterID = FeedItem.chapterID(of: itemID), let book = library.book(id: chapterID.bookID) {
                 ChapterReadingView(library: library, book: book, startChapter: chapterID.chapter, startItem: itemID)
             }
+        case .planReading(let id):
+            if let plan = plans.first(where: { $0.id == id }) {
+                PlanReadingView(
+                    library: library,
+                    schedule: schedule,
+                    plan: plan,
+                    openDetails: { path.append(.planDetails(id)) },
+                    openWeek: { path.append(.week($0)) },
+                    backToToday: {
+                        path = []
+                        showToday()
+                    }
+                )
+            }
+        case .planDetails(let id):
+            if let plan = plans.first(where: { $0.id == id }) {
+                PlanDetailView(
+                    engine: engine,
+                    plan: plan,
+                    openSchedule: { path.append(.schedule) },
+                    onRemoved: { path = [] }
+                )
+            }
+        case .schedule:
+            ReadingScheduleView(schedule: schedule) { path.append(.week($0)) }
         }
     }
 
@@ -284,7 +315,7 @@ struct LibraryView: View {
 }
 
 #Preview {
-    LibraryView(library: try! ScriptureLibrary.loadBundled(), schedule: try! ReadingSchedule.loadBundled(), showToday: { _ in }, path: .constant([]))
+    LibraryView(library: try! ScriptureLibrary.loadBundled(), schedule: try! ReadingSchedule.loadBundled(), showToday: {}, path: .constant([]))
         .environment(ReadingChrome())
         .modelContainer(for: VersedApp.storedModels, inMemory: true)
 }

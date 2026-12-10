@@ -27,9 +27,9 @@ struct RootView: View {
         Binding { content != nil && !hasSeenIntro } set: { hasSeenIntro = !$0 }
     }
 
-    /// Opens a plan's reading on Today.
-    private func openPlan(_ id: String) {
-        todayPath = [.reading(id)]
+    /// Shows Today's list of plans.
+    private func showToday() {
+        todayPath = []
         selectedTab = .today
     }
 
@@ -52,7 +52,7 @@ struct RootView: View {
                         TodayView(library: content.library, schedule: content.schedule, path: $todayPath)
                     }
                     tab(.library) {
-                        LibraryView(library: content.library, schedule: content.schedule, showToday: openPlan, path: $libraryPath)
+                        LibraryView(library: content.library, schedule: content.schedule, showToday: showToday, path: $libraryPath)
                     }
                     tab(.saved) {
                         SavedVersesView(library: content.library, path: $savedPath)

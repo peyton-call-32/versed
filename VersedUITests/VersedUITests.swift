@@ -379,6 +379,33 @@ final class VersedUITests: XCTestCase {
         XCTAssertTrue(chapterHeading("Alma, Chapter 32").waitForExistence(timeout: 5))
     }
 
+    func testBackFromABookReturnsToTheLibrary() {
+        app.tab("Library").tap()
+        app.openVolume("Book of Mormon")
+        app.buttons["Alma"].tap()
+        XCTAssertTrue(app.buttons["Make a Plan for Alma"].waitForExistence(timeout: 5))
+
+        // Back from a chapter returns to the book, and Back from the book returns to the covers.
+        app.buttons["Alma 32"].tap()
+        XCTAssertTrue(chapterHeading("Alma, Chapter 32").waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Make a Plan for Alma"].waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Cover Book of Mormon"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Today date"].exists)
+
+        // A plan opened from the Library stays in the Library, so Back returns here, not to Today.
+        app.openVolume("Pearl of Great Price")
+        app.buttons["Moses"].tap()
+        app.buttons["Make a Plan for Moses"].tap()
+        XCTAssertTrue(app.buttons["Start Plan"].waitForExistence(timeout: 5))
+        app.buttons["Start Plan"].tap()
+        XCTAssertTrue(app.staticTexts["Swipe up to start reading"].waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Moses"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Today date"].exists)
+    }
+
     func testOpeningAWeekFromTheReadingSchedule() {
         app.buttons["Plan details, Come, Follow Me"].tap()
         app.scrollViews.buttons["Reading Schedule"].tap()
