@@ -98,6 +98,31 @@ final class VersedUITests: XCTestCase {
         app.tab("Saved").tap()
         XCTAssertTrue(app.navigationBars["Saved"].waitForExistence(timeout: 5))
         saveScreenshot(named: "4-saved")
+
+        // A Book of Mormon verse, with the share button above the heart.
+        relaunch(extraArguments: ["-seed-book-plan"])
+        let book = app.buttons["Plan Book of Mormon"]
+        XCTAssertTrue(book.waitForExistence(timeout: 10))
+        book.tap()
+        sleep(1)
+        app.buttons["Read Book of Mormon"].tap()
+        sleep(2)
+        for _ in 0..<4 where !onScreen(app.buttons.matching(identifier: "Share verse")).isHittable {
+            app.swipeUp()
+            sleep(1)
+        }
+        app.swipeUp()
+        sleep(2)
+        XCTAssertTrue(onScreen(app.buttons.matching(identifier: "Share verse")).isHittable)
+        saveScreenshot(named: "6-share")
+
+        // Plan setup, as a new reader sees it.
+        relaunch(seeded: false)
+        XCTAssertTrue(app.buttons["Come, Follow Me"].waitForExistence(timeout: 10))
+        app.buttons["Come, Follow Me"].tap()
+        XCTAssertTrue(app.buttons["Start Plan"].waitForExistence(timeout: 5))
+        sleep(1)
+        saveScreenshot(named: "5-plan-setup")
     }
 
     func testStartingTheWeeklyPlanGoesStraightToReading() {
