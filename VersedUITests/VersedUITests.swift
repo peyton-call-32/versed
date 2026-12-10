@@ -406,6 +406,22 @@ final class VersedUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Today date"].exists)
     }
 
+    func testTheLibraryOffersToEditARunningPlan() {
+        // The weekly plan is seeded, so its cover offers to edit it, and editing stays in the Library.
+        app.tab("Library").tap()
+        let edit = app.buttons["Edit Plan for Come, Follow Me"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Make a Plan for Come, Follow Me"].exists)
+        edit.tap()
+        XCTAssertTrue(app.navigationBars["Come, Follow Me"].waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+
+        // A book with no plan still offers to make one.
+        app.openVolume("Book of Mormon")
+        XCTAssertTrue(app.buttons["Make a Plan for the Book of Mormon"].waitForExistence(timeout: 5))
+    }
+
     func testOpeningAWeekFromTheReadingSchedule() {
         app.buttons["Plan details, Come, Follow Me"].tap()
         app.scrollViews.buttons["Reading Schedule"].tap()

@@ -262,6 +262,8 @@ private struct CoverButtonStyle: ButtonStyle {
 /// Doctrine and Covenants, with the way to make a plan for it first.
 struct VolumeContents: View {
     let volume: Volume
+    /// Whether a plan is running for a book or volume, so its row says "Edit Plan" rather than "Make a Plan".
+    let hasPlan: (PlanSource) -> Bool
     let startVolumePlan: () -> Void
     let startBookPlan: (Book) -> Void
 
@@ -274,12 +276,12 @@ struct VolumeContents: View {
             Ledger {
                 if let singleBook {
                     Button { startBookPlan(singleBook) } label: {
-                        LedgerRowLabel(title: singleBook.makePlanTitle)
+                        LedgerRowLabel(title: singleBook.planTitle(hasPlan: hasPlan(.book(singleBook.id))))
                     }
                     .buttonStyle(.ledgerRow)
                 } else {
                     Button(action: startVolumePlan) {
-                        LedgerRowLabel(title: volume.makePlanTitle)
+                        LedgerRowLabel(title: volume.planTitle(hasPlan: hasPlan(.volume(volume.id))))
                     }
                     .buttonStyle(.ledgerRow)
                 }
@@ -367,6 +369,8 @@ private struct BookRow: View {
 struct CourseContents: View {
     let schedule: ReadingSchedule
     let course: String
+    /// Whether the weekly plan is running, so the row says "Edit Plan" rather than "Make a Plan".
+    let hasPlan: Bool
     let startPlan: () -> Void
     let openWeek: (ReadingWeek.ID) -> Void
 
@@ -377,7 +381,7 @@ struct CourseContents: View {
         VStack(alignment: .leading, spacing: Hardcover.sectionSpacing) {
             Ledger {
                 Button(action: startPlan) {
-                    LedgerRowLabel(title: "Make a Plan for \(WeeklyPlanName.title)")
+                    LedgerRowLabel(title: "\(hasPlan ? "Edit Plan" : "Make a Plan") for \(WeeklyPlanName.title)")
                 }
                 .buttonStyle(.ledgerRow)
             }

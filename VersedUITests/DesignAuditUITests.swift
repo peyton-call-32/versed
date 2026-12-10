@@ -237,7 +237,8 @@ final class DesignAuditUITests: XCTestCase {
         app.tab("Library").tap()
         sleep(2)
         let covers = app.descendants(matching: .any)["Library Covers"].firstMatch
-        let makePlan = app.buttons["Make a Plan for Come, Follow Me"]
+        // The weekly plan is seeded, so its row offers to edit it.
+        let makePlan = app.buttons["Edit Plan for Come, Follow Me"]
         for _ in 0..<8 where !makePlan.exists {
             covers.swipeLeft()
             sleep(1)

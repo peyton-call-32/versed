@@ -6,8 +6,8 @@ struct Volume: Decodable, Identifiable, Sendable {
     let title: String
     let books: [Book]
 
-    /// "Make a Plan for the Old Testament".
-    var makePlanTitle: String { "Make a Plan for the \(title)" }
+    /// "Make a Plan for the Old Testament", or "Edit Plan for the Old Testament" once one is running.
+    func planTitle(hasPlan: Bool) -> String { "\(hasPlan ? "Edit Plan" : "Make a Plan") for the \(title)" }
 }
 
 /// One book, such as 1 Nephi. The Doctrine and Covenants is stored as a single book whose chapters are sections.
@@ -32,10 +32,11 @@ struct Book: Decodable, Identifiable, Sendable {
     /// "Chapter", or "Section" for the Doctrine and Covenants.
     var chapterWord: String { chapterLabel ?? "Chapter" }
 
-    /// "Make a Plan for Alma", with "the" where a name needs it ("the Articles of Faith").
-    var makePlanTitle: String {
+    /// "Make a Plan for Alma", or "Edit Plan for Alma" once one is running, with "the" where a
+    /// name needs it ("the Articles of Faith").
+    func planTitle(hasPlan: Bool) -> String {
         let needsThe: Set<String> = ["Doctrine and Covenants", "Articles of Faith"]
-        return "Make a Plan for \(needsThe.contains(name) ? "the " : "")\(name)"
+        return "\(hasPlan ? "Edit Plan" : "Make a Plan") for \(needsThe.contains(name) ? "the " : "")\(name)"
     }
 
     /// "Chapter 31" or "Section 76".

@@ -143,6 +143,7 @@ struct LibraryView: View {
             case .volume(let volume):
                 VolumeContents(
                     volume: volume,
+                    hasPlan: { plan(for: $0) != nil },
                     startVolumePlan: { startOrOpenPlan(for: .volume(volume.id)) },
                     startBookPlan: { startOrOpenPlan(for: .book($0.id)) }
                 )
@@ -150,6 +151,7 @@ struct LibraryView: View {
                 CourseContents(
                     schedule: schedule,
                     course: course,
+                    hasPlan: weeklyPlan(course: course) != nil,
                     startPlan: { startOrOpenWeeklyPlan(course: course) },
                     openWeek: { path.append(.week($0)) }
                 )
@@ -220,21 +222,29 @@ struct LibraryView: View {
         }
     }
 
-    /// Opens the plan for a book or volume if there is one, or sets one up.
+    /// The plan running for a book or volume, if any.
+    private func plan(for source: PlanSource) -> ReadingPlan? {
+        plans.first { $0.sourceKey == source.key }
+    }
+
+    /// The weekly plan running for this year, joined this week or from its start.
+    private func weeklyPlan(course: String) -> ReadingPlan? {
+        plan(for: .weeklySchedule(course: nil)) ?? plan(for: .weeklySchedule(course: course))
+    }
+
+    /// Opens the details of the plan for a book or volume, to edit it, or sets one up.
     private func startOrOpenPlan(for source: PlanSource) {
-        if let plan = ReadingPlanStore(context: modelContext, engine: engine).plan(for: source) {
-            path.append(.planReading(plan.id))
+        if let plan = plan(for: source) {
+            path.append(.planDetails(plan.id))
         } else {
             sheet = .setup(source)
         }
     }
 
-    /// Opens the weekly plan already running for this year (joined this week or from its start),
-    /// or sets one up.
+    /// Opens the weekly plan's details, to edit it, or sets one up.
     private func startOrOpenWeeklyPlan(course: String) {
-        let store = ReadingPlanStore(context: modelContext, engine: engine)
-        if let plan = store.plan(for: .weeklySchedule(course: nil)) ?? store.plan(for: .weeklySchedule(course: course)) {
-            path.append(.planReading(plan.id))
+        if let plan = weeklyPlan(course: course) {
+            path.append(.planDetails(plan.id))
         } else {
             sheet = .setup(.weeklySchedule(course: nil))
         }
@@ -256,7 +266,7 @@ struct LibraryView: View {
         switch route {
         case .book(let id):
             if let book = library.book(id: id) {
-                ChapterGridView(book: book) { startOrOpenPlan(for: .book(id)) }
+                ChapterGridView(book: book, hasPlan: plan(for: .book(id)) != nil) { startOrOpenPlan(for: .book(id)) }
             }
         case .week(let id):
             WeekReadingView(library: library, schedule: schedule, weekID: id)

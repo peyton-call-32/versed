@@ -3,6 +3,8 @@ import SwiftUI
 /// Every chapter number in one book.
 struct ChapterGridView: View {
     let book: Book
+    /// Whether a plan for this book is already running.
+    let hasPlan: Bool
     /// Starts a plan for this book, or opens the one already going.
     let startPlan: () -> Void
 
@@ -11,7 +13,7 @@ struct ChapterGridView: View {
             VStack(spacing: Hardcover.sectionSpacing) {
                 Ledger {
                     Button(action: startPlan) {
-                        LedgerRowLabel(title: book.makePlanTitle)
+                        LedgerRowLabel(title: book.planTitle(hasPlan: hasPlan))
                     }
                     .buttonStyle(.ledgerRow)
                 }
