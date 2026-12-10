@@ -62,4 +62,9 @@ struct Verse: Identifiable, Hashable, Sendable {
     var reference: String {
         "\(bookName) \(id.chapter):\(id.verse)"
     }
+
+    /// What's sent when sharing a verse: the verse in quotes, then its reference.
+    var shareText: String {
+        "\u{201C}\(text)\u{201D}\n\u{2014} \(reference)"
+    }
 }

@@ -6,7 +6,7 @@ enum Glyph {
     case chevronForward, chevronBack, chevronDown, chevronUp
     case arrowUp, arrowUpRight
     case check, plus, search
-    case heart, ribbon, books, sliders
+    case heart, ribbon, books, sliders, share
 
     fileprivate func outline(in rect: CGRect) -> Path {
         var pen = Pen(rect: rect)
@@ -29,6 +29,11 @@ enum Glyph {
             pen.circle(center: (0.43, 0.43), radius: 0.33)
             pen.line((0.67, 0.67), (0.92, 0.92))
         case .heart: pen.heart()
+        case .share:
+            // An open tray with an arrow rising out of it, the usual sign for sending something on.
+            pen.line((0.32, 0.4), (0.14, 0.4), (0.14, 0.94), (0.86, 0.94), (0.86, 0.4), (0.68, 0.4))
+            pen.line((0.5, 0.64), (0.5, 0.05))
+            pen.line((0.3, 0.24), (0.5, 0.05), (0.7, 0.24))
         case .ribbon: pen.shape((0.25, 0.06), (0.75, 0.06), (0.75, 0.94), (0.5, 0.73), (0.25, 0.94))
         case .books:
             pen.shape((0.1, 0.14), (0.3, 0.14), (0.3, 0.9), (0.1, 0.9))

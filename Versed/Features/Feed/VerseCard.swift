@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One verse, filling the screen. Double-tap or tap the heart to save it; a single tap brings
-/// back the controls that step aside while reading.
+/// One verse, filling the screen. Double-tap or tap the heart to save it, and tap the tray above
+/// the heart to share it. A single tap brings back the controls that step aside while reading.
 struct VerseCard: View {
     let verse: Verse
     let isSaved: Bool
@@ -70,12 +70,36 @@ struct VerseCard: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            heartButton
+            pageButtons
         }
         // A soft tap when saving, and just a tick when taking it back.
         .sensoryFeedback(trigger: isSaved) { _, nowSaved in
             nowSaved ? .impact(flexibility: .soft, intensity: 0.9) : .selection
         }
+    }
+
+    /// Share sits right above the heart, and both stay in one place, just above the band that holds
+    /// the progress line or the tab bar.
+    private var pageButtons: some View {
+        VStack(spacing: 4) {
+            shareButton
+            heartButton
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.trailing, Hardcover.margin - 12)
+        .padding(.bottom, screenInsets.bottom + VersedTabBar.height + 4)
+    }
+
+    /// Opens the phone's share sheet with the verse and its reference, ready to text or post.
+    private var shareButton: some View {
+        ShareLink(item: verse.shareText) {
+            GlyphView(.share, size: 23, lineWidth: 1.2)
+                .foregroundStyle(.brand)
+                .frame(width: 48, height: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Share verse")
     }
 
     private var heartButton: some View {
@@ -89,10 +113,6 @@ struct VerseCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(isSaved ? "Remove from saved" : "Save verse")
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-        .padding(.trailing, Hardcover.margin - 12)
-        // Stays in one place, just above the band that holds the progress line or the tab bar.
-        .padding(.bottom, screenInsets.bottom + VersedTabBar.height + 4)
     }
 
     private func showHeartBurst(at location: CGPoint) {

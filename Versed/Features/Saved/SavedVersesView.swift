@@ -1,7 +1,8 @@
 import SwiftData
 import SwiftUI
 
-/// Every saved verse, newest first. Tap one to read it in context; swipe left to remove it.
+/// Every saved verse, newest first. Tap one to read it in context, swipe right or press and hold to
+/// share it, and swipe left to remove it.
 struct SavedVersesView: View {
     let library: ScriptureLibrary
 
@@ -88,6 +89,13 @@ struct SavedVersesView: View {
                 SavedVerseStore(context: modelContext).unsave(verse.id)
             }
             .tint(Color.cover)
+        }
+        .swipeActions(edge: .leading) {
+            ShareLink("Share", item: verse.shareText)
+                .tint(Color.brand)
+        }
+        .contextMenu {
+            ShareLink("Share", item: verse.shareText)
         }
     }
 }

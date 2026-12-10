@@ -611,6 +611,19 @@ final class VersedUITests: XCTestCase {
         XCTAssertTrue(tabBar.waitForNonExistence(timeout: 3))
     }
 
+    func testSharingAVerse() {
+        openPlan()
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Jeremiah 31:1"].waitForExistence(timeout: 5))
+
+        // The tray above the heart opens the phone's share sheet.
+        XCTAssertTrue(app.buttons["Share verse"].waitForExistence(timeout: 5))
+        onScreen(app.buttons.matching(identifier: "Share verse")).tap()
+        let shareSheet = app.otherElements["ActivityListView"]
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: 5) || app.buttons["Copy"].waitForExistence(timeout: 5))
+    }
+
     func testChoosingAnAppearance() {
         app.openSettings()
 
