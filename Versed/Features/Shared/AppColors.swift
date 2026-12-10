@@ -331,10 +331,12 @@ struct DateRow: View {
     let title: String
     @Binding var date: Date
     let earliest: Date
+    /// The last date that can be picked, if there is one.
+    var latest: Date? = nil
 
     var body: some View {
         OpeningRow(title: title, detail: date.formatted(.dateTime.month(.abbreviated).day().year())) {
-            DatePicker(title, selection: $date, in: earliest..., displayedComponents: .date)
+            DatePicker(title, selection: $date, in: earliest...max(earliest, latest ?? .distantFuture), displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .labelsHidden()
         }

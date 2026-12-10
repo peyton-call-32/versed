@@ -15,19 +15,12 @@ struct PlanSetupView: View {
     /// How long to take over a book.
     private enum Length: Hashable, Identifiable {
         case days(Int)
+        /// One chapter a day or week: as slow as a plan goes, offered when the usual lengths are
+        /// longer than the book's chapters can fill.
+        case slowest
         case byDate
 
         var id: Self { self }
-
-        var label: String {
-            switch self {
-            case .days(30): "30 Days"
-            case .days(90): "90 Days"
-            case .days(365): "1 Year"
-            case .days(let count): "\(count) Days"
-            case .byDate: "By a Date"
-            }
-        }
     }
 
     @State private var pace: PlanPace
@@ -46,27 +39,59 @@ struct PlanSetupView: View {
         let calendar = engine.dates.calendar
         _pace = State(initialValue: source.isWeeklySchedule ? .week : .day)
         let chapters = engine.units(of: source).count
-        _length = State(initialValue: chapters > 300 ? .days(365) : chapters > 40 ? .days(90) : .days(30))
-        // The end of the year, or of next year when this one is nearly over.
+        let preferred = chapters > 300 ? 365 : chapters > 40 ? 90 : 30
+        let latest = engine.latestFinish(of: source, pace: .day, today: today)
+        let fits = (calendar.date(byAdding: .day, value: preferred - 1, to: today) ?? today) <= latest
+        _length = State(initialValue: fits ? .days(preferred) : .slowest)
+        // The end of the year, or of next year when this one is nearly over, but never later than
+        // the book's chapters can fill.
         let year = calendar.component(.year, from: today)
         let yearEnd = calendar.date(from: DateComponents(year: year, month: 12, day: 31)) ?? today
         let isNearlyOver = engine.dates.days(from: today, to: yearEnd) < 14
-        _finishDate = State(initialValue: isNearlyOver ? calendar.date(byAdding: .year, value: 1, to: yearEnd) ?? yearEnd : yearEnd)
+        let usualDate = isNearlyOver ? calendar.date(byAdding: .year, value: 1, to: yearEnd) ?? yearEnd : yearEnd
+        _finishDate = State(initialValue: min(usualDate, latest))
         _course = State(initialValue: engine.course(of: source) ?? engine.courses.first ?? "")
     }
 
     private var today: Date { VersedApp.today }
 
-    /// Time frames that suit the book. A year means little for a book of four chapters.
+    /// The latest this plan can finish at the chosen pace, with a whole chapter each day or week.
+    private var latestFinish: Date {
+        engine.latestFinish(of: source, pace: pace, today: today)
+    }
+
+    private func finish(after days: Int) -> Date {
+        engine.dates.calendar.date(byAdding: .day, value: days - 1, to: today) ?? today
+    }
+
+    /// Only lengths the book can fill, so the plan really takes as long as the button says.
+    /// When the usual ones are too long, the slowest pace takes their place.
     private var lengths: [Length] {
-        let chapters = engine.units(of: source).count
-        return [30, 90, 365].filter { $0 == 30 || $0 <= chapters * 14 }.map(Length.days) + [.byDate]
+        let latest = latestFinish
+        let usual = [30, 90, 365].filter { finish(after: $0) <= latest }
+        let isSlowestUsual = usual.last.map { finish(after: $0) == latest } ?? false
+        let slowest: [Length] = usual.count < 3 && !isSlowestUsual ? [.slowest] : []
+        return usual.map(Length.days) + slowest + [.byDate]
+    }
+
+    private func label(for length: Length) -> String {
+        switch length {
+        case .days(365): return "1 Year"
+        case .days(let count): return "\(count) Days"
+        case .slowest:
+            // One chapter per day or week, so it takes as many days or weeks as there are chapters.
+            let count = engine.units(of: source).count
+            let word = pace == .day ? "Day" : "Week"
+            return "\(count) \(word)\(count == 1 ? "" : "s")"
+        case .byDate: return "By a Date"
+        }
     }
 
     private var finish: Date? {
         switch length {
-        case .days(let count): engine.dates.calendar.date(byAdding: .day, value: count - 1, to: today)
-        case .byDate: finishDate
+        case .days(let count): finish(after: count)
+        case .slowest: latestFinish
+        case .byDate: min(finishDate, latestFinish)
         }
     }
 
@@ -105,6 +130,12 @@ struct PlanSetupView: View {
             }
             .versedScreen()
             .tint(Color.brand)
+            // Reading by the week stretches what the chapters can fill, and by the day shrinks it,
+            // so a length or date that no longer fits moves to the slowest that does.
+            .onChange(of: pace) {
+                if !lengths.contains(length) { length = lengths.last { $0 != .byDate } ?? .byDate }
+                finishDate = min(finishDate, latestFinish)
+            }
             .navigationTitle(engine.title(of: source))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -139,10 +170,10 @@ struct PlanSetupView: View {
     private var lengthChoice: some View {
         LedgerSection(title: "How Long") {
             ForEach(lengths) { option in
-                ChoiceRow(title: option.label, isSelected: length == option) { length = option }
+                ChoiceRow(title: label(for: option), isSelected: length == option) { length = option }
             }
             if length == .byDate {
-                DateRow(title: "Finish By", date: $finishDate, earliest: today)
+                DateRow(title: "Finish By", date: $finishDate, earliest: today, latest: latestFinish)
             }
         }
     }

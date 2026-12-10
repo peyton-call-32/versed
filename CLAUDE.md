@@ -70,6 +70,7 @@ App Store release (in progress; 16–19 done). Peyton's Apple Developer account 
 ## Study plans
 - `ReadingPlan` stores only the choices and a count of chapters read. `PlanEngine` works out each reading from them, so nothing is stored ahead of time and a missed day just spreads across the days left. No wording ever says "behind". Past the finish date, a plan keeps its original pace rather than asking for everything at once.
 - `PlanPacer` splits chapters: readings end at the end of a chapter, and long chapters count for more, so days come out about even.
+- A day or week always holds at least one whole chapter, so a plan can't be longer than one chapter per period. Setup only offers lengths the book can fill (Genesis: 30 Days, 50 Days, By a Date), adds the slowest ("16 Days") when the usual ones don't fit, and caps "Finish By" at that date, in setup and in plan details (`PlanEngine.latestFinish`). The pacer always leaves a chapter for each period left, so a plan never ends early (Sprint 6 tester fix, Dec 10, 2026).
 - Weeks run Monday to Sunday. A plan started midweek gets a smaller first week.
 - Three kinds of plan: a book or volume with a finish date; the weekly schedule following the calendar ("Join This Week", moves to the next year on its own); and one year of the schedule from its first week ("Start from the Beginning"), where a week waits until it's finished and the row says "Week 3 of 52".
 - Today's reading doesn't move once read: the row says "Done today" and tapping it reads ahead. There's one streak for the whole app.

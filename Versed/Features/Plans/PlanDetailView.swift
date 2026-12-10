@@ -42,7 +42,7 @@ struct PlanDetailView: View {
 
                 if state.finishDay != nil, !status.isFinished {
                     LedgerSection(title: "Finish", footer: "Change the date anytime. The reading left spreads across the days left.") {
-                        DateRow(title: "Finish By", date: finishBinding, earliest: VersedApp.today)
+                        DateRow(title: "Finish By", date: finishBinding, earliest: VersedApp.today, latest: engine.latestFinish(of: state))
                     }
                 }
 

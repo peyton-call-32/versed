@@ -14,6 +14,11 @@ struct PlanPacerTests {
         #expect(chunks == [0..<1, 1..<7])
     }
 
+    @Test func leavesAChapterForEveryPeriodLeft() {
+        // A short first chapter would pull in a second, leaving the last day with nothing.
+        #expect(PlanPacer.chunks(weights: [5, 30, 30, 30], lengths: [1, 1, 1, 1]).count == 4)
+    }
+
     @Test func readsAtLeastOneChapter() {
         #expect(PlanPacer.nextCount(weights: [500, 500], lengths: [1, 1, 1, 1, 1, 1]) == 1)
     }
@@ -312,11 +317,35 @@ struct PlanEngineTests {
         #expect(weekly.summary.hasSuffix("chapters a week."))
     }
 
-    @Test func aShortBookFinishesEarly() {
+    @Test func aShortBookFinishesEarlyAndSaysWhy() {
         let today = date(2026, 11, 5)
         let preview = engine.preview(source: .book("ruth"), pace: .day, finish: date(2026, 12, 4), today: today)
-        #expect(preview.summary == "About 1 chapter a day.")
-        #expect(preview.finish == "Finishes Nov 8.")
+        #expect(preview.summary == "1 chapter a day.")
+        #expect(preview.finish == "Finishes Nov 8, after all 4 chapters.")
+    }
+
+    // Tester 10: Genesis in 90 days finished in 50, and the Pearl of Great Price in 30 days in 16.
+    @Test func theLatestFinishIsOneChapterADay() {
+        let today = date(2026, 11, 5)
+        // Genesis has 50 chapters, so 50 days: Nov 5 through Dec 24.
+        #expect(calendar.isDate(engine.latestFinish(of: .book("gen"), pace: .day, today: today), inSameDayAs: date(2026, 12, 24)))
+        let pgp = engine.units(of: .volume("pgp")).count
+        let pgpLast = calendar.date(byAdding: .day, value: pgp - 1, to: today)!
+        #expect(calendar.isDate(engine.latestFinish(of: .volume("pgp"), pace: .day, today: today), inSameDayAs: pgpLast))
+    }
+
+    @Test func theLatestFinishByTheWeekEndsOnASunday() {
+        // Thursday, so the first week is short: Nov 5–8, then Nov 9–15, Nov 16–22.
+        let today = date(2026, 11, 5)
+        #expect(calendar.isDate(engine.latestFinish(chapters: 3, pace: .week, from: today), inSameDayAs: date(2026, 11, 22)))
+    }
+
+    @Test func aPlanAtItsLatestFinishTakesTheWholeTime() {
+        let today = date(2026, 11, 5)
+        let latest = engine.latestFinish(of: .book("gen"), pace: .day, today: today)
+        let preview = engine.preview(source: .book("gen"), pace: .day, finish: latest, today: today)
+        #expect(preview.summary == "1 chapter a day.")
+        #expect(preview.finish == "Finishes Dec 24.")
     }
 
     @Test func theDoctrineAndCovenantsCountsSections() {

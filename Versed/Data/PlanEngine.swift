@@ -547,13 +547,43 @@ struct PlanEngine: Sendable {
             let chunks = PlanPacer.chunks(weights: weights(of: units), lengths: periods.map(\.length))
             let average = Int((Double(units.count) / Double(max(chunks.count, 1))).rounded())
             let word = unitWord(for: source, count: average)
+            let period = pace.label.lowercased()
+            // One whole chapter per day or week is as slow as a plan goes, so say it plainly.
+            let isOnePerPeriod = !units.isEmpty && chunks.count == units.count
             let lastPeriod = chunks.isEmpty ? nil : periods[chunks.count - 1]
             let lastDay = lastPeriod.flatMap { dates.calendar.date(byAdding: .day, value: $0.length - 1, to: $0.start) }
+            // A date later than the chapters can fill finishes early, so the preview says why.
+            let endsEarly = lastPeriod != nil && chunks.count < periods.count
+            let allChapters = "all \(units.count) \(unitWord(for: source, count: units.count))"
             return PlanPreview(
-                summary: "About \(average) \(word) a \(pace.label.lowercased()).",
-                finish: lastDay.map { "Finishes \(dates.shortDate($0, relativeTo: today))." }
+                summary: isOnePerPeriod ? "1 \(word) a \(period)." : "About \(average) \(word) a \(period).",
+                finish: lastDay.map { day in
+                    let date = dates.shortDate(day, relativeTo: today)
+                    return endsEarly ? "Finishes \(date), after \(allChapters)." : "Finishes \(date)."
+                }
             )
         }
+    }
+
+    /// The latest a plan can finish while each day or week still holds a whole chapter: one chapter
+    /// per period. Any later and it would run out early, so setup offers nothing past it.
+    func latestFinish(chapters: Int, pace: PlanPace, from start: Date) -> Date {
+        let span = pace == .day ? chapters : chapters * 7
+        guard chapters > 0, let far = dates.calendar.date(byAdding: .day, value: span, to: start) else { return start }
+        let periods = dates.periods(from: start, through: far, pace: pace)
+        let last = periods[min(chapters, periods.count) - 1]
+        return dates.calendar.date(byAdding: .day, value: last.length - 1, to: last.start) ?? start
+    }
+
+    /// The latest a new plan for `source` can finish. See `latestFinish(chapters:pace:from:)`.
+    func latestFinish(of source: PlanSource, pace: PlanPace, today: Date = VersedApp.today) -> Date {
+        latestFinish(chapters: units(of: source).count, pace: pace, from: today)
+    }
+
+    /// The latest a running plan can move its finish date to, given the chapters it has left.
+    func latestFinish(of state: PlanState, today: Date = VersedApp.today) -> Date {
+        let left = units(of: state.source).count - rolledForward(state, today: today).periodStart
+        return latestFinish(chapters: max(left, 1), pace: state.pace, from: today)
     }
 
     private func unitWord(for source: PlanSource, count: Int) -> String {

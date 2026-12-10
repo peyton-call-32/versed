@@ -282,12 +282,14 @@ final class VersedUITests: XCTestCase {
         for _ in 1...5 where !(book.exists && book.isHittable) { app.swipeUp() }
         book.tap()
 
-        // The preview follows the choices.
+        // A one-chapter book can't fill 30 days, so it offers only what it can, and the preview follows the choices.
         XCTAssertTrue(app.buttons["Start Plan"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["30 Days"].exists)
+        XCTAssertTrue(app.buttons["1 Day"].exists)
         let preview = app.descendants(matching: .any).matching(identifier: "Plan preview").firstMatch
-        XCTAssertTrue(preview.label.contains("About 1 chapter a day"), "Got \(preview.label)")
+        XCTAssertTrue(preview.label.contains("1 chapter a day"), "Got \(preview.label)")
         app.buttons["Week"].tap()
-        XCTAssertTrue(preview.label.contains("About 1 chapter a week"), "Got \(preview.label)")
+        XCTAssertTrue(preview.label.contains("1 chapter a week"), "Got \(preview.label)")
         attachScreenshot(named: "plan-setup-book")
         app.buttons["Day"].tap()
         app.buttons["Start Plan"].tap()
