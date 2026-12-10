@@ -32,8 +32,9 @@ struct PagedReadingView: View {
                     .accessibilityHidden(hidesMenu)
             }
         }
-        // Keeps the back button readable: cream on a navy chapter opening.
-        .versedBackButton(color: chrome.isOnCover ? .onCover : .brand)
+        // The tab bar steps aside while reading, so "Back" stays in words at the top of every page,
+        // and is never hidden. Cream on a navy chapter opening to stay readable.
+        .versedBackButton(color: chrome.isOnCover ? .onCover : .brand, title: "Back")
         // The menu and title cards already say where the reader is, so the bar has no title.
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackground(.hidden, for: .navigationBar)

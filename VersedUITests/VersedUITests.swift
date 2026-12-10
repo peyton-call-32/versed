@@ -611,6 +611,24 @@ final class VersedUITests: XCTestCase {
         XCTAssertTrue(tabBar.waitForNonExistence(timeout: 3))
     }
 
+    func testBackIsAlwaysThereWhileReading() {
+        openPlan()
+        let tabBar = app.descendants(matching: .any).matching(identifier: "Tab bar").firstMatch
+
+        // On a chapter opening and on a verse, with the tab bar stepped aside, "Back" is still showing.
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Back"].isHittable)
+        app.swipeUp()
+        XCTAssertTrue(app.staticTexts["Jeremiah 31:1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(tabBar.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Back"].isHittable)
+
+        // One tap on it goes back to Today, without needing the tab bar.
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.staticTexts["Today date"].waitForExistence(timeout: 5))
+    }
+
     func testSharingAVerse() {
         openPlan()
         app.swipeUp()
