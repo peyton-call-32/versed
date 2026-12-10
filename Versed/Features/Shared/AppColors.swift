@@ -326,7 +326,8 @@ struct DrawnCheck: View {
     }
 }
 
-/// A date in a row, set in the page's own type. Tapping it opens a calendar beneath it.
+/// A date in a row, set in the page's own type. Tapping it opens a calendar beneath it,
+/// with a checkmark "Done" under the calendar to close it.
 struct DateRow: View {
     let title: String
     @Binding var date: Date
@@ -335,7 +336,7 @@ struct DateRow: View {
     var latest: Date? = nil
 
     var body: some View {
-        OpeningRow(title: title, detail: date.formatted(.dateTime.month(.abbreviated).day().year())) {
+        OpeningRow(title: title, detail: date.formatted(.dateTime.month(.abbreviated).day().year()), confirmTitle: "Done") {
             DatePicker(title, selection: $date, in: earliest...max(earliest, latest ?? .distantFuture), displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .labelsHidden()
@@ -363,6 +364,8 @@ struct TimeRow: View {
 private struct OpeningRow<Content: View>: View {
     let title: String
     let detail: String
+    /// A button under what opens, with a checkmark, that closes it again. None if `nil`.
+    var confirmTitle: String? = nil
     @ViewBuilder let content: Content
 
     @State private var isOpen = false
@@ -370,9 +373,7 @@ private struct OpeningRow<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Button {
-                withAnimation(reduceMotion ? nil : .spring(duration: 0.38, bounce: 0)) { isOpen.toggle() }
-            } label: {
+            Button(action: toggle) {
                 LedgerRowLabel(
                     title: title,
                     detail: detail,
@@ -382,12 +383,31 @@ private struct OpeningRow<Content: View>: View {
             }
             .buttonStyle(.ledgerRow)
             RevealLayout(progress: isOpen ? 1 : 0) {
-                content.opacity(isOpen ? 1 : 0)
+                VStack(spacing: 12) {
+                    content
+                    if let confirmTitle {
+                        Button(action: toggle) {
+                            HStack(spacing: 8) {
+                                GlyphView(.check, size: 14, lineWidth: 1.4)
+                                Text(confirmTitle)
+                            }
+                        }
+                        .buttonStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .accessibilityIdentifier("\(title) \(confirmTitle)")
+                    }
+                }
+                .padding(.bottom, confirmTitle == nil ? 0 : 8)
+                .opacity(isOpen ? 1 : 0)
             }
             .clipped()
             .allowsHitTesting(isOpen)
             .accessibilityHidden(!isOpen)
         }
+    }
+
+    private func toggle() {
+        withAnimation(reduceMotion ? nil : .spring(duration: 0.38, bounce: 0)) { isOpen.toggle() }
     }
 }
 

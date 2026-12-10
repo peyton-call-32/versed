@@ -422,6 +422,26 @@ final class VersedUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Make a Plan for the Book of Mormon"].waitForExistence(timeout: 5))
     }
 
+    func testTheFinishDateHasADoneButton() {
+        app.tab("Library").tap()
+        app.openVolume("Book of Mormon")
+        app.buttons["Make a Plan for the Book of Mormon"].tap()
+        app.buttons["By a Date"].tap()
+        let finishBy = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Finish By")).firstMatch
+        XCTAssertTrue(finishBy.waitForExistence(timeout: 5))
+        finishBy.tap()
+
+        // The calendar opens with a checkmark "Done" under it, which closes it again.
+        let done = app.buttons["Finish By Done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.datePickers.firstMatch.exists)
+        attachScreenshot(named: "plan-setup-finish-by-open")
+        done.tap()
+        sleep(1)
+        XCTAssertFalse(done.isHittable)
+        XCTAssertTrue(app.buttons["Start Plan"].exists)
+    }
+
     func testOpeningAWeekFromTheReadingSchedule() {
         app.buttons["Plan details, Come, Follow Me"].tap()
         app.scrollViews.buttons["Reading Schedule"].tap()
